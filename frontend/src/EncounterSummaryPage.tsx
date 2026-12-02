@@ -1,0 +1,497 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
+
+interface DischargeData {
+  id?: string;
+  qr_activation_token?: string;
+  patient_profile: {
+    mrn: string;
+    full_name: string;
+    synthetic_ic: string;
+    preferred_language: 'ms' | 'en';
+    caregiver_name: string;
+    caregiver_phone: string;
+  };
+  encounter: {
+    hospital_source?: string;
+    department: string;
+    doctor_name: string;
+    diagnosis: string;
+    discharge_timestamp: string;
+  };
+  medications: Array<{
+    reg_no: string;
+    mdc_code: string;
+    product_name: string;
+    generic_name: string;
+    dose_per_intake: string;
+    frequency_per_day: number;
+    meal_instruction: string;
+    schedule_times: string[];
+    duration_days: number;
+    total_pills_dispensed: number;
+    diagnosis?: string;
+  }>;
+  appointments: {
+    farmasi_refill_date: string;
+    doctor_tca_date: string;
+    fasting_required: boolean;
+    doctor_remarks: string;
+  };
+}
+
+const SAMPLE_DATA: DischargeData = {
+  id: 'sample-1',
+  qr_activation_token: 'QR-DEMO-2026-0001',
+  patient_profile: {
+    mrn: 'HCJ-2026-0042',
+    full_name: 'Aminah Binti Abdullah (Simulasi)',
+    synthetic_ic: '620514-10-5122',
+    preferred_language: 'ms',
+    caregiver_name: 'Ahmad Razak',
+    caregiver_phone: '+60123456789',
+  },
+  encounter: {
+    hospital_source: 'HOSPITAL CYBERJAYA',
+    department: 'Klinik Perubatan Am (MOPD), Hospital Cyberjaya',
+    doctor_name: 'Dr. Syafiqah Zulkifli',
+    diagnosis: 'Hypertension, Type 2 Diabetes Mellitus',
+    discharge_timestamp: '2026-12-01T17:30:00+08:00',
+  },
+  medications: [
+    {
+      reg_no: 'MAL19984012AZ',
+      mdc_code: 'C08CA01000T1001XX',
+      product_name: 'AMLODIPINE 5MG TABLET',
+      generic_name: 'Amlodipine Besilate',
+      dose_per_intake: '1 biji',
+      frequency_per_day: 1,
+      meal_instruction: 'Selepas sarapan',
+      schedule_times: ['08:00'],
+      duration_days: 30,
+      total_pills_dispensed: 30,
+      diagnosis: 'Hypertension, Type 2 Diabetes Mellitus',
+    },
+  ],
+  appointments: {
+    farmasi_refill_date: '2027-01-01',
+    doctor_tca_date: '2027-03-02',
+    fasting_required: true,
+    doctor_remarks: 'Puasa mulai 10 malam sebelum ambil darah. Pantau bacaan tekanan darah.',
+  },
+};
+
+export default function EncounterSummaryPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const stateObj = location.state as { dischargeData?: DischargeData } | DischargeData | null;
+  const fromRouter =
+    stateObj && 'dischargeData' in stateObj && stateObj.dischargeData
+      ? stateObj.dischargeData
+      : (stateObj as DischargeData | null);
+
+  const saved = localStorage.getItem('latest_discharge');
+  const initialData: DischargeData = fromRouter?.patient_profile
+    ? { ...fromRouter, id: fromRouter.qr_activation_token || fromRouter.encounter.discharge_timestamp }
+    : saved
+      ? { ...JSON.parse(saved), id: 'latest-local' }
+      : SAMPLE_DATA;
+
+  const [historyList, setHistoryList] = useState<DischargeData[]>([initialData]);
+  const [data, setData] = useState<DischargeData>(initialData);
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [isLoadingHistory, setIsLoadingHistory] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsLoadingHistory(true);
+    fetch(`${API_BASE}/api/patients`)
+      .then((res) => res.json())
+      .then((patients) => {
+        if (!Array.isArray(patients)) return;
+
+        const allDischarges: DischargeData[] = [];
+
+        patients.forEach((p: Record<string, unknown>) => {
+          const rxRows = Array.isArray(p.prescribed_medications)
+            ? (p.prescribed_medications as Array<Record<string, unknown>>)
+            : [];
+
+          if (rxRows.length === 0) return;
+
+          const encounterMap = new Map<string, Array<Record<string, unknown>>>();
+          rxRows.forEach((rx) => {
+            const key =
+              (rx.qr_activation_token as string) ||
+              (rx.discharge_timestamp as string) ||
+              (rx.created_at as string) ||
+              String(rx.id);
+            const list = encounterMap.get(key) || [];
+            list.push(rx);
+            encounterMap.set(key, list);
+          });
+
+          encounterMap.forEach((rows, key) => {
+            const first = rows[0];
+            const doctorInfo = (first.doctors as { doctor_name?: string; department?: string }) || {};
+
+            allDischarges.push({
+              id: `${p.mrn}-${key}`,
+              qr_activation_token: (first.qr_activation_token as string) || undefined,
+              patient_profile: {
+                mrn: String(p.mrn || ''),
+                full_name: String(p.full_name || ''),
+                synthetic_ic: String(p.synthetic_ic || ''),
+                preferred_language: (p.preferred_language as 'ms' | 'en') || 'ms',
+                caregiver_name: String(p.caregiver_name || ''),
+                caregiver_phone: String(p.caregiver_phone || ''),
+              },
+              encounter: {
+                hospital_source: String(first.hospital_source || 'HOSPITAL CYBERJAYA').replace(
+                  /\s*\(MOCK HIS\)/i,
+                  ''
+                ),
+                department: doctorInfo.department || 'General Medicine (MOPD)',
+                doctor_name: doctorInfo.doctor_name || 'Attending Doctor',
+                diagnosis: String(first.diagnosis || '-'),
+                discharge_timestamp: String(
+                  first.discharge_timestamp || first.created_at || new Date().toISOString()
+                ),
+              },
+              medications: rows.map((r) => ({
+                reg_no: String(r.reg_no || ''),
+                mdc_code: String(r.mdc_code || ''),
+                product_name: String(r.product_name || ''),
+                generic_name: String(r.generic_name || ''),
+                dose_per_intake: String(r.dose_per_intake || '1 biji'),
+                frequency_per_day: Number(r.frequency_per_day) || 1,
+                meal_instruction: String(r.meal_instruction || ''),
+                schedule_times: Array.isArray(r.schedule_times) ? (r.schedule_times as string[]) : [],
+                duration_days: Number(r.duration_days) || 30,
+                total_pills_dispensed: Number(r.total_pills_dispensed) || 30,
+                diagnosis: String(r.diagnosis || ''),
+              })),
+              appointments: {
+                farmasi_refill_date: String(first.farmasi_refill_date || '-'),
+                doctor_tca_date: String(first.doctor_tca_date || '-'),
+                fasting_required: Boolean(first.fasting_required),
+                doctor_remarks: String(first.doctor_remarks || '-'),
+              },
+            });
+          });
+        });
+
+        allDischarges.sort((a, b) =>
+          b.encounter.discharge_timestamp.localeCompare(a.encounter.discharge_timestamp)
+        );
+
+        if (allDischarges.length > 0) {
+          setHistoryList(allDischarges);
+          if (!fromRouter?.patient_profile) {
+            setData(allDischarges[0]);
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => setIsLoadingHistory(false));
+  }, []);
+
+  const filteredHistory = historyList.filter((item) => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.patient_profile.full_name.toLowerCase().includes(q) ||
+      item.patient_profile.mrn.toLowerCase().includes(q) ||
+      item.patient_profile.synthetic_ic.toLowerCase().includes(q) ||
+      item.encounter.diagnosis.toLowerCase().includes(q)
+    );
+  });
+
+  const formatLanguageLabel = (lang: string) =>
+    lang === 'ms' ? 'ms (Bahasa Melayu)' : 'en (English)';
+
+  const cleanHospitalName = (
+    data.encounter.hospital_source || 'HOSPITAL CYBERJAYA'
+  ).replace(/\s*\(MOCK HIS\)/i, '');
+
+  return (
+    <div style={{ maxWidth: 1180, margin: '2rem auto', padding: '0 1rem', fontFamily: 'Arial, Helvetica, sans-serif' }}>
+      <style>{`
+        @media print {
+          @page { size: A4 portrait; margin: 12mm; }
+          .no-print { display: none !important; }
+          html, body, #root {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          .summary-layout {
+            display: block !important;
+          }
+          .print-sheet {
+            border: none !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            max-width: 100% !important;
+          }
+        }
+      `}</style>
+
+      {/* Top Action Bar (Blue Theme) */}
+      <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+        <button
+          onClick={() => navigate('/')}
+          style={{
+            padding: '0.55rem 1rem',
+            border: '1px solid #2563eb',
+            background: '#eff6ff',
+            color: '#2563eb',
+            borderRadius: 6,
+            cursor: 'pointer',
+            fontWeight: 600,
+          }}
+        >
+          ← Back to Discharge Form
+        </button>
+
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button
+            onClick={() => window.print()}
+            style={{
+              padding: '0.55rem 1.15rem',
+              border: 'none',
+              background: '#2563eb',
+              color: '#ffffff',
+              borderRadius: 6,
+              cursor: 'pointer',
+              fontWeight: 700,
+            }}
+          >
+            Print / Save as PDF
+          </button>
+          <button
+            onClick={() =>
+              navigate('/partner', {
+                state: {
+                  dischargeData: {
+                    ...data,
+                    encounter: { ...data.encounter, hospital_source: cleanHospitalName },
+                  },
+                },
+              })
+            }
+            style={{
+              padding: '0.55rem 1rem',
+              border: '1px solid #1e3a8a',
+              background: '#1e3a8a',
+              color: '#ffffff',
+              borderRadius: 6,
+              cursor: 'pointer',
+              fontWeight: 600,
+            }}
+          >
+            Send to Partner →
+          </button>
+        </div>
+      </div>
+
+      {/* Split Grid: Left = Patient History Selector, Right = Printable PDF Template */}
+      <div
+        className="summary-layout"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '320px 1fr',
+          gap: '1.25rem',
+          alignItems: 'start',
+        }}
+      >
+        {/* LEFT PANEL: Persistent Patient Discharge History */}
+        <div
+          className="no-print"
+          style={{
+            background: '#ffffff',
+            border: '1px solid #cbd5e1',
+            borderTop: '4px solid #2563eb',
+            borderRadius: 8,
+            padding: '1rem',
+          }}
+        >
+          <h3 style={{ margin: '0 0 0.35rem', fontSize: '1rem', color: '#2563eb' }}>
+            Patient Discharge History ({historyList.length})
+          </h3>
+          <p style={{ margin: '0 0 0.75rem', fontSize: '0.8rem', color: '#475569' }}>
+            Select any patient below to view or print PDF. Records stay saved permanently.
+          </p>
+
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search name, MRN, IC..."
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              padding: '0.5rem 0.65rem',
+              borderRadius: 6,
+              border: '1px solid #cbd5e1',
+              fontSize: '0.85rem',
+              marginBottom: '0.75rem',
+              color: '#0f172a',
+              background: '#ffffff',
+            }}
+          />
+
+          <div style={{ maxHeight: 540, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            {isLoadingHistory ? (
+              <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Loading patient history...</div>
+            ) : filteredHistory.length === 0 ? (
+              <div style={{ fontSize: '0.85rem', color: '#64748b' }}>No matching records found.</div>
+            ) : (
+              filteredHistory.map((item) => {
+                const isSelected = item.id === data.id;
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => setData(item)}
+                    style={{
+                      padding: '0.65rem 0.75rem',
+                      borderRadius: 6,
+                      border: isSelected ? '2px solid #2563eb' : '1px solid #e2e8f0',
+                      backgroundColor: isSelected ? '#eff6ff' : '#f8fafc',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a' }}>
+                      {item.patient_profile.full_name}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#1d4ed8', fontWeight: 600 }}>
+                      {item.patient_profile.mrn} • {item.medications.length} med(s)
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: 2 }}>
+                      {item.encounter.diagnosis}
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 2 }}>
+                      {new Date(item.encounter.discharge_timestamp).toLocaleString()}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT PANEL: Printable Hospital Discharge Template */}
+        <div
+          className="print-sheet"
+          style={{
+            border: '1px solid #cbd5e1',
+            borderTop: '4px solid #2563eb',
+            borderRadius: 8,
+            padding: '2rem 2.25rem',
+            background: '#ffffff',
+            color: '#0f172a',
+            fontSize: '11pt',
+            lineHeight: 1.5,
+            textAlign: 'left',
+          }}
+        >
+          {/* Document Header */}
+          <div style={{ borderBottom: '2px solid #1e3a8a', paddingBottom: '0.75rem', marginBottom: '1.25rem' }}>
+            <h1 style={{ margin: '0 0 4px', fontSize: '15pt', fontWeight: 700, color: '#1e3a8a' }}>
+              {cleanHospitalName}
+            </h1>
+            <h2 style={{ margin: '0 0 6px', fontSize: '11.5pt', fontWeight: 700, color: '#0f172a' }}>
+              RINGKASAN DISCAJ &amp; e-PRESKRIPSI / DISCHARGE SUMMARY
+            </h2>
+            <p style={{ margin: 0, fontSize: '10.5pt', color: '#0f172a' }}>
+              <strong>Tarikh Discaj / Discharge Timestamp:</strong> {data.encounter.discharge_timestamp}
+            </p>
+          </div>
+
+          {/* 1. Patient & Caregiver Profile */}
+          <div style={{ marginBottom: '1.25rem' }}>
+            <h3 style={{ margin: '0 0 8px', fontSize: '11pt', fontWeight: 700, color: '#1e3a8a', borderBottom: '1px solid #94a3b8', paddingBottom: 3 }}>
+              1. MAKLUMAT PESAKIT &amp; PENJAGA / PATIENT PROFILE
+            </h3>
+            <p style={{ margin: '3px 0' }}><strong>MRN:</strong> {data.patient_profile.mrn}</p>
+            <p style={{ margin: '3px 0' }}><strong>Nama Penuh / Full Name:</strong> {data.patient_profile.full_name}</p>
+            <p style={{ margin: '3px 0' }}><strong>No. IC Sintetik / Synthetic IC:</strong> {data.patient_profile.synthetic_ic}</p>
+            <p style={{ margin: '3px 0' }}>
+              <strong>Bahasa Pilihan / Preferred Language:</strong>{' '}
+              {formatLanguageLabel(data.patient_profile.preferred_language)}
+            </p>
+            <p style={{ margin: '3px 0' }}>
+              <strong>Nama Penjaga / Caregiver:</strong> {data.patient_profile.caregiver_name || '-'} |{' '}
+              <strong>Telefon:</strong> {data.patient_profile.caregiver_phone || '-'}
+            </p>
+          </div>
+
+          {/* 2. Clinical Encounter */}
+          <div style={{ marginBottom: '1.25rem' }}>
+            <h3 style={{ margin: '0 0 8px', fontSize: '11pt', fontWeight: 700, color: '#1e3a8a', borderBottom: '1px solid #94a3b8', paddingBottom: 3 }}>
+              2. RAWATAN KLINIKAL / CLINICAL ENCOUNTER
+            </h3>
+            <p style={{ margin: '3px 0' }}><strong>Jabatan / Department:</strong> {data.encounter.department}</p>
+            <p style={{ margin: '3px 0' }}><strong>Doktor / Doctor:</strong> {data.encounter.doctor_name}</p>
+            <p style={{ margin: '3px 0' }}><strong>Diagnosis:</strong> {data.encounter.diagnosis}</p>
+          </div>
+
+          {/* 3. Prescribed Medications (NPRA / KKM) */}
+          <div style={{ marginBottom: '1.25rem' }}>
+            <h3 style={{ margin: '0 0 8px', fontSize: '11pt', fontWeight: 700, color: '#1e3a8a', borderBottom: '1px solid #94a3b8', paddingBottom: 3 }}>
+              3. UBATAN YANG DIPRESKRIPSI (NPRA / KKM)
+            </h3>
+            {data.medications.map((med, i) => (
+              <div key={i} style={{ marginBottom: '10px' }}>
+                <p style={{ margin: '2px 0' }}>
+                  - <strong>{med.product_name}</strong> ({med.generic_name})
+                </p>
+                <p style={{ margin: '2px 0 2px 14px', fontSize: '10.5pt' }}>
+                  Reg No: {med.reg_no} | MDC: {med.mdc_code}
+                </p>
+                <p style={{ margin: '2px 0 2px 14px', fontSize: '10.5pt' }}>
+                  Dos: {med.dose_per_intake} | Kekerapan: {med.frequency_per_day}x sehari | Masa:{' '}
+                  {med.schedule_times.join(', ')} ({med.meal_instruction})
+                </p>
+                <p style={{ margin: '2px 0 2px 14px', fontSize: '10.5pt' }}>
+                  Tempoh: {med.duration_days} hari | Jumlah Bekalan: {med.total_pills_dispensed} biji
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {/* 4. Follow-Up & Doctor Remarks */}
+          <div>
+            <h3 style={{ margin: '0 0 8px', fontSize: '11pt', fontWeight: 700, color: '#1e3a8a', borderBottom: '1px solid #94a3b8', paddingBottom: 3 }}>
+              4. JADUAL SUSULAN &amp; CATATAN DOKTOR / FOLLOW-UP
+            </h3>
+            <p style={{ margin: '3px 0' }}>
+              <strong>Tarikh Ambil Ubat Susulan (Farmasi Refill):</strong>{' '}
+              {data.appointments.farmasi_refill_date}
+            </p>
+            <p style={{ margin: '3px 0' }}>
+              <strong>Tarikh Jumpa Doktor (Doctor TCA):</strong>{' '}
+              {data.appointments.doctor_tca_date}
+            </p>
+            <p style={{ margin: '3px 0' }}>
+              <strong>Perlu Puasa (Fasting Required):</strong>{' '}
+              {data.appointments.fasting_required ? 'Ya / True' : 'Tidak / False'}
+            </p>
+            <p style={{ margin: '3px 0' }}>
+              <strong>Catatan Doktor:</strong> {data.appointments.doctor_remarks}
+            </p>
+          </div>
+
+          {data.qr_activation_token && (
+            <div style={{ marginTop: '1.25rem', paddingTop: '0.75rem', borderTop: '1px dashed #64748b', fontSize: '10pt' }}>
+              <strong>QR Activation Token:</strong> <code>{data.qr_activation_token}</code>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
