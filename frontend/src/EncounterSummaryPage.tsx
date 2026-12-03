@@ -302,7 +302,7 @@ export default function EncounterSummaryPage() {
         }
       `}</style>
 
-      {/* Top Action Bar (Blue Theme) */}
+      {/* Bar Tindakan Atas (Tema Biru) */}
       <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
         <button
           onClick={() => navigate('/')}
@@ -372,7 +372,7 @@ export default function EncounterSummaryPage() {
         )}
       </div>
 
-      {/* E-Ubat upload status banner */}
+      {/* Sepanduk status muatan naik E-Ubat */}
       {pdfUploadStatus && (
         <div
           className="no-print"
@@ -392,7 +392,7 @@ export default function EncounterSummaryPage() {
         </div>
       )}
 
-      {/* Split Grid: Left = Patient History Selector, Right = Printable PDF Template */}
+      {/* Grid Berpecah: Kiri = Pemilih Sejarah Pesakit, Kanan = Templat PDF Boleh Cetak */}
       <div
         className="summary-layout"
         style={{
@@ -402,7 +402,7 @@ export default function EncounterSummaryPage() {
           alignItems: 'start',
         }}
       >
-        {/* LEFT PANEL: Persistent Patient Discharge History */}
+        {/* PANEL KIRI: Sejarah Discaj Pesakit Berterusan */}
         <div
           className="no-print"
           style={{
@@ -480,7 +480,7 @@ export default function EncounterSummaryPage() {
           </div>
         </div>
 
-        {/* RIGHT PANEL: Printable Hospital Discharge Template */}
+        {/* PANEL KANAN: Templat Discaj Hospital Boleh Cetak */}
         {!normalizedDischargeData ? (
           <div
             style={{
@@ -510,7 +510,7 @@ export default function EncounterSummaryPage() {
               textAlign: 'left',
             }}
           >
-            {/* Document Header */}
+            {/* Pengepala Dokumen */}
             <div style={{ borderBottom: '2px solid #1e3a8a', paddingBottom: '0.75rem', marginBottom: '1.25rem' }}>
               <h1 style={{ margin: '0 0 4px', fontSize: '15pt', fontWeight: 700, color: '#1e3a8a' }}>
                 {cleanHospitalName}

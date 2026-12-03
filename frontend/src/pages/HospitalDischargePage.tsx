@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 const API_BASE = 'https://hospital-simulator-backend.vercel.app';
 
-// --- Types ---
+// --- Jenis (Types) ---
 
 interface PatientOption {
   mrn: string;
@@ -54,7 +54,7 @@ interface PrescribedMedication {
   total_pills_dispensed: number;
 }
 
-// Helper: Generate accurate Malaysia Time (+08:00) ISO string when triggered
+// Pembantu: Jana rentetan ISO Waktu Malaysia (+08:00) yang tepat ketika dicetuskan
 function getMalaysiaISOString(offsetDays = 0): string {
   const target = new Date(Date.now() + offsetDays * 86400000);
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -91,7 +91,7 @@ const EMPTY_MEDICATION: PrescribedMedication = {
   total_pills_dispensed: 30,
 };
 
-// --- Blue Theme Styles ---
+// --- Gaya Tema Biru ---
 
 const styles: Record<string, React.CSSProperties> = {
   page: {
@@ -377,7 +377,7 @@ export default function HospitalDischargePage() {
 
     setIsSubmitting(true);
 
-    // Masa tepat waktu Malaysia (+08:00) dirakam pada saat butang Discaj ditekan
+    // Masa tepat Waktu Malaysia (+08:00) dirakam ketika butang Discaj ditekan
     const triggeredAtMalaysiaTime = getMalaysiaISOString();
 
     const payload = {

@@ -43,21 +43,22 @@ export default function PartnerBridge() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Try to get data from location state, then local storage
+  // Cuba dapatkan data daripada lokasi state, kemudian local storage
   const stateData = location.state?.dischargeData;
   const saved = localStorage.getItem('latest_discharge');
   const initialPayload = stateData || (saved ? JSON.parse(saved) : SAMPLE_PAYLOAD);
 
-  // 1. ADD THIS STATE VARIABLE:
+  // URL titik akhir rakan kongsi
   const [partnerUrl, setPartnerUrl] = useState<string>('http://localhost:5000/api/webhook/discharge');
-  
-  // 2. Set the payload text
+
+  // Teks muatan JSON yang boleh disunting
   const [payloadText, setPayloadText] = useState<string>(
     initialPayload ? JSON.stringify(initialPayload, null, 2) : ''
   );
   const [isSending, setIsSending] = useState(false);
   const [responseLog, setResponseLog] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // Hantar muatan JSON ke titik akhir rakan kongsi
   const handleSend = async () => {
     setIsSending(true);
     setResponseLog(null);

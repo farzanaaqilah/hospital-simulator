@@ -1,8 +1,8 @@
 import { jsPDF } from 'jspdf';
 
 /**
- * Shape of the discharge data used to render the 1-page PDF.
- * Matches the 4-block payload structure used across the app.
+ * Bentuk data discaj yang digunakan untuk menjana PDF 1 halaman.
+ * Sepadan dengan struktur muatan 4 blok yang digunakan di seluruh aplikasi.
  */
 export interface DischargePdfData {
   qr_activation_token?: string;
@@ -42,7 +42,7 @@ export interface DischargePdfData {
   };
 }
 
-const PAGE_WIDTH = 210; // A4 width in mm
+const PAGE_WIDTH = 210; // Lebar A4 dalam mm
 const MARGIN = 12;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 const BOTTOM_LIMIT = 285;
@@ -52,14 +52,14 @@ function cleanHospitalName(name?: string): string {
 }
 
 /**
- * Generates a 1-page A4 Discharge Summary PDF (Bahasa Melayu)
- * containing all 4 blocks. Truncates gracefully if content overflows.
+ * Jana PDF A4 1 halaman Ringkasan Discaj (Bahasa Melayu)
+ * yang mengandungi kesemua 4 blok. Dipotong dengan rapi jika kandungan terlalu panjang.
  */
 export function generateDischargePdf(data: DischargePdfData): Blob {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   let y = 14;
 
-  // --- Document Header ---
+  // --- Pengepala Dokumen ---
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
   doc.setTextColor(30, 58, 138);
@@ -100,7 +100,7 @@ export function generateDischargePdf(data: DischargePdfData): Blob {
     doc.text(`${label}:`, MARGIN, y);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(15, 23, 42);
-    // Wrap long values onto the same line-block
+    // Balut nilai yang panjang ke blok baris yang sama
     const lines = doc.splitTextToSize(value || '-', CONTENT_WIDTH - labelW);
     doc.text(lines, MARGIN + labelW, y);
     y += lines.length * 4;
@@ -118,7 +118,7 @@ export function generateDischargePdf(data: DischargePdfData): Blob {
     y += 3.8;
   };
 
-  // --- BLOCK 1: Patient & Caregiver Profile ---
+  // --- BLOK 1: Profil Pesakit & Penjaga ---
   sectionTitle('1. MAKLUMAT PESAKIT & PENJAGA');
   field('MRN', data.patient_profile.mrn);
   field('Nama Penuh', data.patient_profile.full_name);
@@ -131,20 +131,20 @@ export function generateDischargePdf(data: DischargePdfData): Blob {
   field('Telefon Penjaga', data.patient_profile.caregiver_phone || '-');
   y += 2;
 
-  // --- BLOCK 2: Clinical Encounter ---
+  // --- BLOK 2: Rawatan Klinikal ---
   sectionTitle('2. RAWATAN KLINIKAL');
   field('Jabatan', data.encounter.department);
   field('Doktor', data.encounter.doctor_name);
   field('Diagnosis', data.encounter.diagnosis);
   y += 2;
 
-  // --- BLOCK 3: Prescribed Medications ---
+  // --- BLOK 3: Ubatan Dipreskripsi ---
   sectionTitle('3. UBATAN YANG DIPRESKRIPSI (NPRA / KKM)');
-  const maxMeds = 4; // keep to 1 page
+  const maxMeds = 4; // kekalkan 1 halaman
   const meds = data.medications.slice(0, maxMeds);
 
   meds.forEach((med, i) => {
-    if (y > BOTTOM_LIMIT - 14) return; // stop before overflow
+    if (y > BOTTOM_LIMIT - 14) return; // berhenti sebelum melimpah
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -181,7 +181,7 @@ export function generateDischargePdf(data: DischargePdfData): Blob {
   }
   y += 1;
 
-  // --- BLOCK 4: Follow-Up & Remarks ---
+  // --- BLOK 4: Susulan & Catatan ---
   sectionTitle('4. JADUAL SUSULAN & CATATAN DOKTOR');
   compactField('Tarikh Ambil Ubat Susulan (Farmasi)', data.appointments.farmasi_refill_date);
   compactField('Tarikh Jumpa Doktor (TCA)', data.appointments.doctor_tca_date);
