@@ -9,7 +9,7 @@ export default function PatientsManagement() {
     const fetchPatients = async () => {
       const response = await fetch(`${apiBaseUrl}/api/patients`);
       if (!response.ok) {
-        throw new Error('Failed to load discharged patients');
+        throw new Error('Gagal memuatkan pesakit yang telah discaj');
       }
       const rows = await response.json();
       setPatients(rows);
@@ -20,7 +20,7 @@ export default function PatientsManagement() {
 
   return (
     <div>
-      <h2>Discharged Patients ({patients.length})</h2>
+      <h2>Pesakit Telah Discaj ({patients.length})</h2>
     </div>
   );
 }

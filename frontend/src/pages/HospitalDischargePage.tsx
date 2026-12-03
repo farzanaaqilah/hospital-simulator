@@ -53,22 +53,22 @@ const FALLBACK_PATIENTS: PatientOption[] = [
 ];
 
 const DOCTORS_BY_DEPARTMENT: Record<string, string[]> = {
-  Cardiology: ['Dr. Nurul Huda', 'Dr. Lim Wei Ming', 'Dr. Faridah Zainal'],
-  'General Medicine (MOPD)': [
+  'Jabatan Kardiologi': ['Dr. Nurul Huda', 'Dr. Lim Wei Ming', 'Dr. Faridah Zainal'],
+  'Klinik Perubatan Am (MOPD)': [
     'Dr. Siti Aisyah',
     'Dr. Amirul Hakim',
     'Dr. Tan Mei Fen',
     'Dr. Suresh Nair',
   ],
-  Nephrology: ['Dr. Rajesh Kumar', 'Dr. Norazlina Yusof', 'Dr. Kevin Wong'],
+  'Jabatan Nefrologi': ['Dr. Rajesh Kumar', 'Dr. Norazlina Yusof', 'Dr. Kevin Wong'],
 };
 
 const DIAGNOSIS_OPTIONS = [
-  'Hypertension & Type 2 Diabetes',
-  'Ischemic Heart Disease',
-  'Chronic Kidney Disease Stage 3',
-  'Hyperlipidemia & Hypertension',
-  'Type 2 Diabetes & GERD',
+  'Hipertensi & Diabetes Jenis 2',
+  'Penyakit Jantung Iskemia',
+  'Penyakit Buah Pinggang Kronik Tahap 3',
+  'Hiperlipidemia & Hipertensi',
+  'Diabetes Jenis 2 & GERD',
 ];
 
 const KKM_MEDICATIONS: MedicationPreset[] = [
@@ -273,8 +273,8 @@ export default function HospitalDischargePage() {
   const [farmasiRefillDate, setFarmasiRefillDate] = useState<string>(defaultRefill);
   const [doctorTcaDate, setDoctorTcaDate] = useState<string>(defaultTca);
   const [fastingRequired, setFastingRequired] = useState<boolean>(true);
-  const [doctorRemarks, setDoctorRemarks] = useState<string>(
-    'Take blood test 3 days before TCA; watch for dizziness.'
+    const [doctorRemarks, setDoctorRemarks] = useState<string>(
+    'Ambil ujian darah 3 hari sebelum TCA; pantau pening kepala.'
   );
 
   // Submission state
@@ -348,13 +348,13 @@ export default function HospitalDischargePage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (!department || !doctorName) {
-      setErrorMsg('Please select a Department and Attending Doctor before discharging.');
+        if (!department || !doctorName) {
+      setErrorMsg('Sila pilih Jabatan dan Doktor Yang Merawat sebelum discaj.');
       return;
     }
 
     if (medications.some((m) => !m.product_name)) {
-      setErrorMsg('Please select a KKM Medication for every medication entry.');
+      setErrorMsg('Sila pilih Ubatan KKM untuk setiap kemasukan ubatan.');
       return;
     }
 
@@ -395,14 +395,14 @@ export default function HospitalDischargePage() {
         qr_activation_token: data.qr_activation_token,
       };
 
-      localStorage.setItem('latest_discharge', JSON.stringify(savedPayload));
-      setSuccessMsg('Discharge record saved successfully!');
+            localStorage.setItem('latest_discharge', JSON.stringify(savedPayload));
+      setSuccessMsg('Rekod discaj berjaya disimpan!');
 
       setTimeout(() => {
         navigate('/summary', { state: { dischargeData: savedPayload } });
       }, 1000);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to transmit discharge');
+        } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghantar discaj');
     } finally {
       setIsSubmitting(false);
     }
@@ -412,9 +412,9 @@ export default function HospitalDischargePage() {
     <div style={styles.page}>
       <div style={styles.header}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Hospital Discharge Simulator</h1>
+                    <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Simulator Discaj Hospital</h1>
           <p style={{ margin: '0.25rem 0 0', opacity: 0.9, fontSize: '0.9rem' }}>
-            Select patient, attending doctor, and KKM medications to trigger a discharge encounter.
+            Pilih pesakit, doktor yang merawat, dan ubatan KKM untuk memulakan discaj.
           </p>
         </div>
         <button
@@ -422,29 +422,29 @@ export default function HospitalDischargePage() {
           onClick={() => navigate('/summary')}
           style={styles.headerNavBtn}
         >
-          Discharge History &amp; PDF →
+          Sejarah Discaj &amp; PDF →
         </button>
       </div>
 
       <form onSubmit={handleSubmit}>
         {/* BLOCK 1: Patient & Caregiver Profile */}
         <div style={styles.card}>
-          <h2 style={styles.cardTitle}>Block 1: Patient &amp; Caregiver Profile</h2>
+                    <h2 style={styles.cardTitle}>Blok 1: Profil Pesakit &amp; Penjaga</h2>
 
           <label style={styles.label}>
-            Search Patient (Name, MRN, or IC):
+            Cari Pesakit (Nama, MRN atau IC):
             <input
               type="text"
               style={styles.input}
               value={patientSearch}
               onChange={(e) => setPatientSearch(e.target.value)}
-              placeholder="Type name, MRN-2026-..., or IC..."
+              placeholder="Taip nama, MRN-2026-..., atau IC..."
             />
           </label>
 
           {/* Match Counter */}
           <div style={{ fontSize: '0.8rem', color: '#475569', margin: '0.4rem 0 0.6rem' }}>
-            Showing <strong>{filteredPatients.length}</strong> of <strong>{patients.length}</strong> patients
+            Memaparkan <strong>{filteredPatients.length}</strong> daripada <strong>{patients.length}</strong> pesakit
           </div>
 
           {/* Scrollable Results List */}
@@ -458,8 +458,8 @@ export default function HospitalDischargePage() {
             }}
           >
             {filteredPatients.length === 0 ? (
-              <div style={{ padding: '0.75rem', fontSize: '0.88rem', color: '#64748b' }}>
-                No matching patients found.
+                            <div style={{ padding: '0.75rem', fontSize: '0.88rem', color: '#64748b' }}>
+                Tiada pesakit yang sepadan dijumpai.
               </div>
             ) : (
               filteredPatients.map((p) => {
@@ -489,25 +489,25 @@ export default function HospitalDischargePage() {
           </div>
 
           {/* Selected Patient Summary Box */}
-          <div style={styles.infoBox}>
-            <div><strong>Selected:</strong> {selectedPatient.full_name} ({selectedPatient.mrn})</div>
-            <div><strong>Synthetic IC:</strong> {selectedPatient.synthetic_ic}</div>
+                    <div style={styles.infoBox}>
+            <div><strong>Dipilih:</strong> {selectedPatient.full_name} ({selectedPatient.mrn})</div>
+            <div><strong>IC Sintetik:</strong> {selectedPatient.synthetic_ic}</div>
             <div>
-              <strong>Preferred Language:</strong>{' '}
-              {selectedPatient.preferred_language === 'ms' ? 'Bahasa Melayu (ms)' : 'English (en)'}
+              <strong>Bahasa Pilihan:</strong>{' '}
+              {selectedPatient.preferred_language === 'ms' ? 'Bahasa Melayu (ms)' : 'Bahasa Inggeris (en)'}
             </div>
             <div>
-              <strong>Caregiver:</strong> {selectedPatient.caregiver_name} ({selectedPatient.caregiver_phone})
+              <strong>Penjaga:</strong> {selectedPatient.caregiver_name} ({selectedPatient.caregiver_phone})
             </div>
           </div>
         </div>
 
         {/* BLOCK 2: Illness & Encounter */}
         <div style={styles.card}>
-          <h2 style={styles.cardTitle}>Block 2: Illness &amp; Encounter</h2>
+                    <h2 style={styles.cardTitle}>Blok 2: Penyakit &amp; Rawatan</h2>
           <div style={styles.grid}>
             <label style={styles.label}>
-              Department / Section:
+              Jabatan / Seksyen:
               <select
                 required
                 style={styles.input}
@@ -518,7 +518,7 @@ export default function HospitalDischargePage() {
                 }}
               >
                 <option value="" disabled>
-                  -- Select Department / Section --
+                  -- Pilih Jabatan / Seksyen --
                 </option>
                 {Object.keys(DOCTORS_BY_DEPARTMENT).map((dept) => (
                   <option key={dept} value={dept}>
@@ -528,8 +528,8 @@ export default function HospitalDischargePage() {
               </select>
             </label>
 
-            <label style={styles.label}>
-              Attending Doctor:
+                        <label style={styles.label}>
+              Doktor Yang Merawat:
               <select
                 required
                 style={styles.input}
@@ -538,7 +538,7 @@ export default function HospitalDischargePage() {
                 onChange={(e) => setDoctorName(e.target.value)}
               >
                 <option value="" disabled>
-                  -- Select Attending Doctor --
+                  -- Pilih Doktor Yang Merawat --
                 </option>
                 {department &&
                   DOCTORS_BY_DEPARTMENT[department].map((doc) => (
@@ -550,8 +550,8 @@ export default function HospitalDischargePage() {
             </label>
           </div>
 
-          <label style={{ ...styles.label, marginTop: '0.85rem' }}>
-            Primary Diagnosis:
+                    <label style={{ ...styles.label, marginTop: '0.85rem' }}>
+            Diagnosis Utama:
             <select
               required
               style={styles.input}
@@ -559,7 +559,7 @@ export default function HospitalDischargePage() {
               onChange={(e) => setDiagnosis(e.target.value)}
             >
               <option value="" disabled>
-                -- Select Primary Diagnosis --
+                -- Pilih Diagnosis Utama --
               </option>
               {DIAGNOSIS_OPTIONS.map((diag) => (
                 <option key={diag} value={diag}>
@@ -572,25 +572,25 @@ export default function HospitalDischargePage() {
 
         {/* BLOCK 3: Prescribed Medications (KKM / NPRA) */}
         <div style={styles.card}>
-          <h2 style={styles.cardTitle}>Block 3: Prescribed Medications (KKM / NPRA)</h2>
+                    <h2 style={styles.cardTitle}>Blok 3: Ubatan Dipreskripsi (KKM / NPRA)</h2>
           {medications.map((med, idx) => (
             <div key={idx} style={styles.medRow}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                <strong style={{ color: '#0f172a' }}>Medication #{idx + 1}</strong>
+                <strong style={{ color: '#0f172a' }}>Ubatan #{idx + 1}</strong>
                 {medications.length > 1 && (
                   <button
                     type="button"
                     onClick={() => removeMedication(idx)}
                     style={{ ...styles.btnSecondary, borderColor: '#ef4444', color: '#ef4444', background: '#fef2f2' }}
                   >
-                    Remove
+                    Buang
                   </button>
                 )}
               </div>
 
               <div style={styles.grid}>
                 <label style={styles.label}>
-                  KKM Medication:
+                  Ubatan KKM:
                   <select
                     required
                     style={styles.input}
@@ -598,7 +598,7 @@ export default function HospitalDischargePage() {
                     onChange={(e) => handleMedicationSelect(idx, e.target.value)}
                   >
                     <option value="" disabled>
-                      -- Select KKM Medication --
+                      -- Pilih Ubatan KKM --
                     </option>
                     {KKM_MEDICATIONS.map((m) => (
                       <option key={m.reg_no} value={m.reg_no}>
@@ -608,8 +608,8 @@ export default function HospitalDischargePage() {
                   </select>
                 </label>
 
-                <label style={styles.label}>
-                  Duration (Days):
+                                <label style={styles.label}>
+                  Tempoh (Hari):
                   <input
                     type="number"
                     min={1}
@@ -620,8 +620,8 @@ export default function HospitalDischargePage() {
                 </label>
               </div>
 
-              <label style={{ ...styles.label, marginTop: '0.6rem' }}>
-                Diagnosis (for this medication):
+                            <label style={{ ...styles.label, marginTop: '0.6rem' }}>
+                Diagnosis (untuk ubatan ini):
                 <select
                   required
                   style={styles.input}
@@ -629,7 +629,7 @@ export default function HospitalDischargePage() {
                   onChange={(e) => handleMedDiagnosisChange(idx, e.target.value)}
                 >
                   <option value="" disabled>
-                    -- Select Diagnosis for Medication --
+                    -- Pilih Diagnosis untuk Ubatan --
                   </option>
                   {DIAGNOSIS_OPTIONS.map((diag) => (
                     <option key={diag} value={diag}>
@@ -640,29 +640,29 @@ export default function HospitalDischargePage() {
               </label>
 
               {med.product_name !== '' && (
-                <div style={{ ...styles.infoBox, marginTop: '0.6rem' }}>
-                  <strong>Reg No:</strong> {med.reg_no} | <strong>MDC:</strong> {med.mdc_code} |{' '}
-                  <strong>Generic:</strong> {med.generic_name}
+                                <div style={{ ...styles.infoBox, marginTop: '0.6rem' }}>
+                  <strong>No. Pendaftaran:</strong> {med.reg_no} | <strong>MDC:</strong> {med.mdc_code} |{' '}
+                  <strong>Generik:</strong> {med.generic_name}
                   <br />
-                  <strong>Dosage:</strong> {med.dose_per_intake}, {med.frequency_per_day}x/day (
-                  {med.meal_instruction}) | <strong>Schedule:</strong> {med.schedule_times.join(', ')} |{' '}
-                  <strong>Total Pills:</strong> {med.total_pills_dispensed}
+                  <strong>Dos:</strong> {med.dose_per_intake}, {med.frequency_per_day}x/sehari (
+                  {med.meal_instruction}) | <strong>Jadual:</strong> {med.schedule_times.join(', ')} |{' '}
+                  <strong>Jumlah Pil:</strong> {med.total_pills_dispensed}
                 </div>
               )}
             </div>
           ))}
 
-          <button type="button" onClick={addMedication} style={styles.btnSecondary}>
-            + Add Medication
+                    <button type="button" onClick={addMedication} style={styles.btnSecondary}>
+            + Tambah Ubatan
           </button>
         </div>
 
         {/* BLOCK 4: Appointments & Remarks */}
         <div style={styles.card}>
-          <h2 style={styles.cardTitle}>Block 4: Appointments &amp; Remarks</h2>
+                    <h2 style={styles.cardTitle}>Blok 4: Temujanji &amp; Catatan</h2>
           <div style={styles.grid}>
             <label style={styles.label}>
-              Farmasi Refill Date (MyUBAT):
+              Tarikh Ambil Ubat Susulan (Farmasi / MyUBAT):
               <input
                 type="date"
                 required
@@ -673,7 +673,7 @@ export default function HospitalDischargePage() {
             </label>
 
             <label style={styles.label}>
-              Doctor TCA Date:
+              Tarikh TCA Doktor:
               <input
                 type="date"
                 required
@@ -690,11 +690,11 @@ export default function HospitalDischargePage() {
               checked={fastingRequired}
               onChange={(e) => setFastingRequired(e.target.checked)}
             />
-            Fasting Required (Puasa from 10 PM the night before)
+            Perlu Berpuasa (Puasa mulai 10 malam sebelumnya)
           </label>
 
           <label style={{ ...styles.label, marginTop: '0.85rem' }}>
-            Doctor Remarks:
+            Catatan Doktor:
             <textarea
               rows={2}
               style={styles.input}
@@ -704,8 +704,8 @@ export default function HospitalDischargePage() {
           </label>
         </div>
 
-        <button type="submit" disabled={isSubmitting} style={styles.btnPrimary}>
-          {isSubmitting ? 'Transmitting Discharge...' : 'Discharge Patient & Trigger Encounter'}
+                <button type="submit" disabled={isSubmitting} style={styles.btnPrimary}>
+          {isSubmitting ? 'Menghantar Discaj...' : 'Discaj Pesakit & Mulakan Rawatan'}
         </button>
 
         {successMsg && (
@@ -714,9 +714,9 @@ export default function HospitalDischargePage() {
           </div>
         )}
 
-        {errorMsg && (
+                {errorMsg && (
           <div style={styles.bannerError}>
-            <strong>Error:</strong> {errorMsg}
+            <strong>Ralat:</strong> {errorMsg}
           </div>
         )}
       </form>

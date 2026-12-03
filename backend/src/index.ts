@@ -10,7 +10,7 @@ app.use(cors());
 app.use(express.json());
 
 app.get('/', (_req: Request, res: Response) => {
-  res.json({ status: 'MedGuardian HIS Backend is running' });
+  res.json({ status: 'E-Ubat Backend is running' });
 });
 
 // GET all patients with their permanent prescribed_medications + doctor details

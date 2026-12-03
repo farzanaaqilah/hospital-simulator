@@ -12,9 +12,9 @@ const SAMPLE_PAYLOAD = {
     caregiver_phone: '+60123456789',
   },
   encounter: {
-    department: 'Cardiology',
+    department: 'Jabatan Kardiologi',
     doctor_name: 'Dr. Nurul Huda',
-    diagnosis: 'Hypertension & Type 2 Diabetes',
+    diagnosis: 'Hipertensi & Diabetes Jenis 2',
     discharge_timestamp: new Date().toISOString(),
   },
   medications: [
@@ -35,7 +35,7 @@ const SAMPLE_PAYLOAD = {
     farmasi_refill_date: '2026-12-31',
     doctor_tca_date: '2027-01-15',
     fasting_required: true,
-    doctor_remarks: 'Take blood test 3 days before TCA; watch for dizziness.',
+    doctor_remarks: 'Ambil ujian darah 3 hari sebelum TCA; pantau pening kepala.',
   },
 };
 
@@ -78,7 +78,7 @@ export default function PartnerBridge() {
     } catch (err) {
       setResponseLog({
         ok: false,
-        text: err instanceof Error ? err.message : 'Failed to send to partner system',
+        text: err instanceof Error ? err.message : 'Gagal menghantar ke sistem rakan kongsi',
       });
     } finally {
       setIsSending(false);
@@ -100,7 +100,7 @@ export default function PartnerBridge() {
             fontWeight: 600,
           }}
         >
-          ← Back to Discharge Form
+          ← Kembali ke Borang Discaj
         </button>
         <button
           onClick={() => navigate('/summary')}
@@ -114,20 +114,20 @@ export default function PartnerBridge() {
             fontWeight: 600,
           }}
         >
-          View Printable Summary
+          Lihat Ringkasan Boleh Cetak
         </button>
       </div>
 
       <div style={{ background: '#0d9488', color: '#fff', padding: '1.25rem 1.5rem', borderRadius: 10, marginBottom: '1.5rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Partner System Bridge</h1>
+        <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Jambatan Sistem Rakan Kongsi</h1>
         <p style={{ margin: '0.25rem 0 0', opacity: 0.9, fontSize: '0.9rem' }}>
-          Transmit the 4-block discharge JSON payload to your partner&apos;s API or webhook.
+          Hantar muatan JSON discaj 4 blok ke API atau webhook rakan kongsi anda.
         </p>
       </div>
 
       <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderTop: '4px solid #0d9488', borderRadius: 8, padding: '1.25rem', marginBottom: '1.25rem' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontWeight: 600, fontSize: '0.9rem', marginBottom: '1rem' }}>
-          Partner Endpoint URL:
+          URL Titik Akhir Rakan Kongsi:
           <input
             type="url"
             value={partnerUrl}
@@ -137,7 +137,7 @@ export default function PartnerBridge() {
         </label>
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontWeight: 600, fontSize: '0.9rem' }}>
-          4-Block Discharge JSON Payload:
+          Muatan JSON Discaj 4 Blok:
           <textarea
             rows={16}
             value={payloadText}
@@ -168,7 +168,7 @@ export default function PartnerBridge() {
             cursor: 'pointer',
           }}
         >
-          {isSending ? 'Sending to Partner...' : 'Send 4-Block Payload to Partner'}
+          {isSending ? 'Menghantar ke Rakan Kongsi...' : 'Hantar Muatan 4 Blok ke Rakan Kongsi'}
         </button>
 
         {responseLog && (

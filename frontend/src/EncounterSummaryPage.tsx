@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { generateDischargePdf } from './utils/dischargePdf';
+import { sendDischargePdfToEUbat } from './api/eUbatClient';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
 
@@ -57,7 +59,7 @@ const SAMPLE_DATA: DischargeData = {
     hospital_source: 'HOSPITAL CYBERJAYA',
     department: 'Klinik Perubatan Am (MOPD), Hospital Cyberjaya',
     doctor_name: 'Dr. Syafiqah Zulkifli',
-    diagnosis: 'Hypertension, Type 2 Diabetes Mellitus',
+    diagnosis: 'Hipertensi, Diabetes Jenis 2',
     discharge_timestamp: '2026-12-01T17:30:00+08:00',
   },
   medications: [
@@ -72,7 +74,7 @@ const SAMPLE_DATA: DischargeData = {
       schedule_times: ['08:00'],
       duration_days: 30,
       total_pills_dispensed: 30,
-      diagnosis: 'Hypertension, Type 2 Diabetes Mellitus',
+      diagnosis: 'Hipertensi, Diabetes Jenis 2',
     },
   ],
   appointments: {
@@ -102,8 +104,14 @@ export default function EncounterSummaryPage() {
 
   const [historyList, setHistoryList] = useState<DischargeData[]>([initialData]);
   const [data, setData] = useState<DischargeData>(initialData);
-  const [searchTerm, setSearchTerm] = useState<string>('');
+    const [searchTerm, setSearchTerm] = useState<string>('');
   const [isLoadingHistory, setIsLoadingHistory] = useState<boolean>(false);
+
+  // E-Ubat PDF upload state
+  const [isSendingPdf, setIsSendingPdf] = useState<boolean>(false);
+  const [pdfUploadStatus, setPdfUploadStatus] = useState<
+    { type: 'success' | 'error'; text: string } | null
+  >(null);
 
   useEffect(() => {
     setIsLoadingHistory(true);
@@ -153,8 +161,8 @@ export default function EncounterSummaryPage() {
                   /\s*\(MOCK HIS\)/i,
                   ''
                 ),
-                department: doctorInfo.department || 'General Medicine (MOPD)',
-                doctor_name: doctorInfo.doctor_name || 'Attending Doctor',
+                                department: doctorInfo.department || 'Klinik Perubatan Am (MOPD)',
+                doctor_name: doctorInfo.doctor_name || 'Doktor Yang Merawat',
                 diagnosis: String(first.diagnosis || '-'),
                 discharge_timestamp: String(
                   first.discharge_timestamp || first.created_at || new Date().toISOString()
@@ -209,12 +217,32 @@ export default function EncounterSummaryPage() {
     );
   });
 
-  const formatLanguageLabel = (lang: string) =>
-    lang === 'ms' ? 'ms (Bahasa Melayu)' : 'en (English)';
+    const formatLanguageLabel = (lang: string) =>
+      lang === 'ms' ? 'Bahasa Melayu (ms)' : 'Bahasa Inggeris (en)';
 
-  const cleanHospitalName = (
-    data.encounter.hospital_source || 'HOSPITAL CYBERJAYA'
-  ).replace(/\s*\(MOCK HIS\)/i, '');
+    const cleanHospitalName = (
+      data.encounter.hospital_source || 'HOSPITAL CYBERJAYA'
+    ).replace(/\s*\(MOCK HIS\)/i, '');
+
+    const handleSendPdfToEUbat = async () => {
+      setIsSendingPdf(true);
+      setPdfUploadStatus(null);
+      try {
+        const pdfBlob = generateDischargePdf(data);
+        const result = await sendDischargePdfToEUbat(pdfBlob, data.patient_profile.mrn);
+        setPdfUploadStatus({
+          type: 'success',
+          text: `PDF berjaya dihantar ke E-Ubat (HTTP ${result.status}).`,
+        });
+      } catch (err) {
+        setPdfUploadStatus({
+          type: 'error',
+          text: err instanceof Error ? err.message : 'Gagal menghantar PDF ke E-Ubat',
+        });
+      } finally {
+        setIsSendingPdf(false);
+      }
+    };
 
   return (
     <div style={{ maxWidth: 1180, margin: '2rem auto', padding: '0 1rem', fontFamily: 'Arial, Helvetica, sans-serif' }}>
@@ -254,7 +282,7 @@ export default function EncounterSummaryPage() {
             fontWeight: 600,
           }}
         >
-          ← Back to Discharge Form
+                    ← Kembali ke Borang Discaj
         </button>
 
         <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -270,7 +298,22 @@ export default function EncounterSummaryPage() {
               fontWeight: 700,
             }}
           >
-            Print / Save as PDF
+            Cetak / Simpan PDF
+          </button>
+          <button
+            onClick={handleSendPdfToEUbat}
+            disabled={isSendingPdf}
+            style={{
+              padding: '0.55rem 1.15rem',
+              border: '1px solid #0d9488',
+              background: isSendingPdf ? '#94a3b8' : '#0d9488',
+              color: '#ffffff',
+              borderRadius: 6,
+              cursor: isSendingPdf ? 'not-allowed' : 'pointer',
+              fontWeight: 700,
+            }}
+          >
+            {isSendingPdf ? 'Menghantar PDF ke E-Ubat...' : 'Hantar PDF ke E-Ubat'}
           </button>
           <button
             onClick={() =>
@@ -293,10 +336,30 @@ export default function EncounterSummaryPage() {
               fontWeight: 600,
             }}
           >
-            Send to Partner →
+                        Hantar ke Rakan Kongsi →
           </button>
         </div>
       </div>
+
+      {/* E-Ubat upload status banner */}
+      {pdfUploadStatus && (
+        <div
+          className="no-print"
+          style={{
+                        marginBottom: '1.25rem',
+                        padding: '0.85rem 1rem',
+                        borderRadius: 8,
+                        border: `1px solid ${pdfUploadStatus.type === 'success' ? '#10b981' : '#ef4444'}`,
+                        background: pdfUploadStatus.type === 'success' ? '#ecfdf5' : '#fef2f2',
+                        color: pdfUploadStatus.type === 'success' ? '#065f46' : '#991b1b',
+                        fontSize: '0.9rem',
+                        fontWeight: 600,
+          }}
+        >
+          {pdfUploadStatus.type === 'success' ? '✅ ' : '❌ '}
+          {pdfUploadStatus.text}
+        </div>
+      )}
 
       {/* Split Grid: Left = Patient History Selector, Right = Printable PDF Template */}
       <div
@@ -319,18 +382,18 @@ export default function EncounterSummaryPage() {
             padding: '1rem',
           }}
         >
-          <h3 style={{ margin: '0 0 0.35rem', fontSize: '1rem', color: '#2563eb' }}>
-            Patient Discharge History ({historyList.length})
+                    <h3 style={{ margin: '0 0 0.35rem', fontSize: '1rem', color: '#2563eb' }}>
+            Sejarah Discaj Pesakit ({historyList.length})
           </h3>
           <p style={{ margin: '0 0 0.75rem', fontSize: '0.8rem', color: '#475569' }}>
-            Select any patient below to view or print PDF. Records stay saved permanently.
+            Pilih mana-mana pesakit di bawah untuk melihat atau mencetak PDF. Rekod disimpan secara kekal.
           </p>
 
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search name, MRN, IC..."
+            placeholder="Cari nama, MRN, IC..."
             style={{
               width: '100%',
               boxSizing: 'border-box',
@@ -345,10 +408,10 @@ export default function EncounterSummaryPage() {
           />
 
           <div style={{ maxHeight: 540, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {isLoadingHistory ? (
-              <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Loading patient history...</div>
+                        {isLoadingHistory ? (
+              <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Memuatkan sejarah pesakit...</div>
             ) : filteredHistory.length === 0 ? (
-              <div style={{ fontSize: '0.85rem', color: '#64748b' }}>No matching records found.</div>
+              <div style={{ fontSize: '0.85rem', color: '#64748b' }}>Tiada rekod yang sepadan dijumpai.</div>
             ) : (
               filteredHistory.map((item) => {
                 const isSelected = item.id === data.id;
@@ -367,8 +430,8 @@ export default function EncounterSummaryPage() {
                     <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a' }}>
                       {item.patient_profile.full_name}
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: '#1d4ed8', fontWeight: 600 }}>
-                      {item.patient_profile.mrn} • {item.medications.length} med(s)
+                                        <div style={{ fontSize: '0.78rem', color: '#1d4ed8', fontWeight: 600 }}>
+                      {item.patient_profile.mrn} • {item.medications.length} ubatan
                     </div>
                     <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: 2 }}>
                       {item.encounter.diagnosis}
@@ -403,28 +466,28 @@ export default function EncounterSummaryPage() {
             <h1 style={{ margin: '0 0 4px', fontSize: '15pt', fontWeight: 700, color: '#1e3a8a' }}>
               {cleanHospitalName}
             </h1>
-            <h2 style={{ margin: '0 0 6px', fontSize: '11.5pt', fontWeight: 700, color: '#0f172a' }}>
-              RINGKASAN DISCAJ &amp; e-PRESKRIPSI / DISCHARGE SUMMARY
+                        <h2 style={{ margin: '0 0 6px', fontSize: '11.5pt', fontWeight: 700, color: '#0f172a' }}>
+              RINGKASAN DISCAJ &amp; e-PRESKRIPSI
             </h2>
             <p style={{ margin: 0, fontSize: '10.5pt', color: '#0f172a' }}>
-              <strong>Tarikh Discaj / Discharge Timestamp:</strong> {data.encounter.discharge_timestamp}
+              <strong>Tarikh Discaj:</strong> {data.encounter.discharge_timestamp}
             </p>
           </div>
 
           {/* 1. Patient & Caregiver Profile */}
           <div style={{ marginBottom: '1.25rem' }}>
-            <h3 style={{ margin: '0 0 8px', fontSize: '11pt', fontWeight: 700, color: '#1e3a8a', borderBottom: '1px solid #94a3b8', paddingBottom: 3 }}>
-              1. MAKLUMAT PESAKIT &amp; PENJAGA / PATIENT PROFILE
+                        <h3 style={{ margin: '0 0 8px', fontSize: '11pt', fontWeight: 700, color: '#1e3a8a', borderBottom: '1px solid #94a3b8', paddingBottom: 3 }}>
+              1. MAKLUMAT PESAKIT &amp; PENJAGA
             </h3>
             <p style={{ margin: '3px 0' }}><strong>MRN:</strong> {data.patient_profile.mrn}</p>
-            <p style={{ margin: '3px 0' }}><strong>Nama Penuh / Full Name:</strong> {data.patient_profile.full_name}</p>
-            <p style={{ margin: '3px 0' }}><strong>No. IC Sintetik / Synthetic IC:</strong> {data.patient_profile.synthetic_ic}</p>
+            <p style={{ margin: '3px 0' }}><strong>Nama Penuh:</strong> {data.patient_profile.full_name}</p>
+            <p style={{ margin: '3px 0' }}><strong>No. IC Sintetik:</strong> {data.patient_profile.synthetic_ic}</p>
             <p style={{ margin: '3px 0' }}>
-              <strong>Bahasa Pilihan / Preferred Language:</strong>{' '}
+              <strong>Bahasa Pilihan:</strong>{' '}
               {formatLanguageLabel(data.patient_profile.preferred_language)}
             </p>
             <p style={{ margin: '3px 0' }}>
-              <strong>Nama Penjaga / Caregiver:</strong> {data.patient_profile.caregiver_name || '-'} |{' '}
+              <strong>Nama Penjaga:</strong> {data.patient_profile.caregiver_name || '-'} |{' '}
               <strong>Telefon:</strong> {data.patient_profile.caregiver_phone || '-'}
             </p>
           </div>
@@ -432,17 +495,17 @@ export default function EncounterSummaryPage() {
           {/* 2. Clinical Encounter */}
           <div style={{ marginBottom: '1.25rem' }}>
             <h3 style={{ margin: '0 0 8px', fontSize: '11pt', fontWeight: 700, color: '#1e3a8a', borderBottom: '1px solid #94a3b8', paddingBottom: 3 }}>
-              2. RAWATAN KLINIKAL / CLINICAL ENCOUNTER
+                            2. RAWATAN KLINIKAL
             </h3>
-            <p style={{ margin: '3px 0' }}><strong>Jabatan / Department:</strong> {data.encounter.department}</p>
-            <p style={{ margin: '3px 0' }}><strong>Doktor / Doctor:</strong> {data.encounter.doctor_name}</p>
+            <p style={{ margin: '3px 0' }}><strong>Jabatan:</strong> {data.encounter.department}</p>
+            <p style={{ margin: '3px 0' }}><strong>Doktor:</strong> {data.encounter.doctor_name}</p>
             <p style={{ margin: '3px 0' }}><strong>Diagnosis:</strong> {data.encounter.diagnosis}</p>
           </div>
 
           {/* 3. Prescribed Medications (NPRA / KKM) */}
           <div style={{ marginBottom: '1.25rem' }}>
             <h3 style={{ margin: '0 0 8px', fontSize: '11pt', fontWeight: 700, color: '#1e3a8a', borderBottom: '1px solid #94a3b8', paddingBottom: 3 }}>
-              3. UBATAN YANG DIPRESKRIPSI (NPRA / KKM)
+                            3. UBATAN YANG DIPRESKRIPSI (NPRA / KKM)
             </h3>
             {data.medications.map((med, i) => (
               <div key={i} style={{ marginBottom: '10px' }}>
@@ -450,7 +513,7 @@ export default function EncounterSummaryPage() {
                   - <strong>{med.product_name}</strong> ({med.generic_name})
                 </p>
                 <p style={{ margin: '2px 0 2px 14px', fontSize: '10.5pt' }}>
-                  Reg No: {med.reg_no} | MDC: {med.mdc_code}
+                  No. Pendaftaran: {med.reg_no} | MDC: {med.mdc_code}
                 </p>
                 <p style={{ margin: '2px 0 2px 14px', fontSize: '10.5pt' }}>
                   Dos: {med.dose_per_intake} | Kekerapan: {med.frequency_per_day}x sehari | Masa:{' '}
@@ -466,19 +529,19 @@ export default function EncounterSummaryPage() {
           {/* 4. Follow-Up & Doctor Remarks */}
           <div>
             <h3 style={{ margin: '0 0 8px', fontSize: '11pt', fontWeight: 700, color: '#1e3a8a', borderBottom: '1px solid #94a3b8', paddingBottom: 3 }}>
-              4. JADUAL SUSULAN &amp; CATATAN DOKTOR / FOLLOW-UP
+                            4. JADUAL SUSULAN &amp; CATATAN DOKTOR
             </h3>
             <p style={{ margin: '3px 0' }}>
-              <strong>Tarikh Ambil Ubat Susulan (Farmasi Refill):</strong>{' '}
+              <strong>Tarikh Ambil Ubat Susulan (Farmasi):</strong>{' '}
               {data.appointments.farmasi_refill_date}
             </p>
             <p style={{ margin: '3px 0' }}>
-              <strong>Tarikh Jumpa Doktor (Doctor TCA):</strong>{' '}
+              <strong>Tarikh Jumpa Doktor (TCA):</strong>{' '}
               {data.appointments.doctor_tca_date}
             </p>
             <p style={{ margin: '3px 0' }}>
-              <strong>Perlu Puasa (Fasting Required):</strong>{' '}
-              {data.appointments.fasting_required ? 'Ya / True' : 'Tidak / False'}
+              <strong>Perlu Berpuasa:</strong>{' '}
+              {data.appointments.fasting_required ? 'Ya' : 'Tidak'}
             </p>
             <p style={{ margin: '3px 0' }}>
               <strong>Catatan Doktor:</strong> {data.appointments.doctor_remarks}
@@ -486,8 +549,8 @@ export default function EncounterSummaryPage() {
           </div>
 
           {data.qr_activation_token && (
-            <div style={{ marginTop: '1.25rem', paddingTop: '0.75rem', borderTop: '1px dashed #64748b', fontSize: '10pt' }}>
-              <strong>QR Activation Token:</strong> <code>{data.qr_activation_token}</code>
+                        <div style={{ marginTop: '1.25rem', paddingTop: '0.75rem', borderTop: '1px dashed #64748b', fontSize: '10pt' }}>
+              <strong>Token Pengaktifan QR:</strong> <code>{data.qr_activation_token}</code>
             </div>
           )}
         </div>
