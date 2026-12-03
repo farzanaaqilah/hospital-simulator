@@ -14,7 +14,33 @@ interface PatientOption {
   caregiver_phone: string;
 }
 
-interface MedicationPreset {
+interface DoctorOption {
+  id: string;
+  doctor_name: string;
+  department: string;
+}
+
+interface DiseaseOption {
+  id: string;
+  icd10_code: string;
+  disease_name: string;
+  department: string;
+}
+
+interface MedicationCatalogItem {
+  id: string;
+  reg_no: string;
+  mdc_code: string;
+  product_name: string;
+  generic_name: string;
+  dose_per_intake?: string;
+  frequency_per_day?: number;
+  meal_instruction?: string;
+  schedule_times?: string[];
+}
+
+interface PrescribedMedication {
+  medication_id?: string;
   reg_no: string;
   mdc_code: string;
   product_name: string;
@@ -23,96 +49,43 @@ interface MedicationPreset {
   frequency_per_day: number;
   meal_instruction: string;
   schedule_times: string[];
-}
-
-interface PrescribedMedication extends MedicationPreset {
   diagnosis: string;
   duration_days: number;
   total_pills_dispensed: number;
 }
 
-// --- Presets ---
+// Helper: Generate accurate Malaysia Time (+08:00) ISO string when triggered
+function getMalaysiaISOString(offsetDays = 0): string {
+  const target = new Date(Date.now() + offsetDays * 86400000);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kuala_Lumpur',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(target);
 
-const FALLBACK_PATIENTS: PatientOption[] = [
-  {
-    mrn: 'MRN-2026-0001',
-    full_name: 'Aminah binti Abdullah',
-    synthetic_ic: '620514-10-5122',
-    preferred_language: 'ms',
-    caregiver_name: 'Farah binti Ahmad',
-    caregiver_phone: '+60123456789',
-  },
-  {
-    mrn: 'MRN-2026-0002',
-    full_name: 'Tan Ah Kow',
-    synthetic_ic: '580921-07-5311',
-    preferred_language: 'en',
-    caregiver_name: 'Tan Mei Ling',
-    caregiver_phone: '+60198765432',
-  },
-];
+  const get = (type: string) => parts.find((p) => p.type === type)?.value || '00';
+  const hour = get('hour') === '24' ? '00' : get('hour');
+  return `${get('year')}-${get('month')}-${get('day')}T${hour}:${get('minute')}:${get('second')}+08:00`;
+}
 
-const DOCTORS_BY_DEPARTMENT: Record<string, string[]> = {
-  'Jabatan Kardiologi': ['Dr. Nurul Huda', 'Dr. Lim Wei Ming', 'Dr. Faridah Zainal'],
-  'Klinik Perubatan Am (MOPD)': [
-    'Dr. Siti Aisyah',
-    'Dr. Amirul Hakim',
-    'Dr. Tan Mei Fen',
-    'Dr. Suresh Nair',
-  ],
-  'Jabatan Nefrologi': ['Dr. Rajesh Kumar', 'Dr. Norazlina Yusof', 'Dr. Kevin Wong'],
-};
-
-const DIAGNOSIS_OPTIONS = [
-  'Hipertensi & Diabetes Jenis 2',
-  'Penyakit Jantung Iskemia',
-  'Penyakit Buah Pinggang Kronik Tahap 3',
-  'Hiperlipidemia & Hipertensi',
-  'Diabetes Jenis 2 & GERD',
-];
-
-const KKM_MEDICATIONS: MedicationPreset[] = [
-  {
-    reg_no: 'MAL19984012AZ',
-    mdc_code: 'C08CA01000T1001XX',
-    product_name: 'AMLODIPINE 5MG TABLET',
-    generic_name: 'Amlodipine Besilate',
-    dose_per_intake: '1 biji',
-    frequency_per_day: 1,
-    meal_instruction: 'Selepas sarapan',
-    schedule_times: ['08:00'],
-  },
-  {
-    reg_no: 'MAL19912345X',
-    mdc_code: 'A10BA02000T1001XX',
-    product_name: 'METFORMIN 500MG TABLET',
-    generic_name: 'Metformin Hydrochloride',
-    dose_per_intake: '1 biji',
-    frequency_per_day: 2,
-    meal_instruction: 'Selepas makan',
-    schedule_times: ['08:00', '20:00'],
-  },
-  {
-    reg_no: 'MAL20031122AZ',
-    mdc_code: 'C10AA05000T1001XX',
-    product_name: 'ATORVASTATIN 20MG TABLET',
-    generic_name: 'Atorvastatin Calcium',
-    dose_per_intake: '1 biji',
-    frequency_per_day: 1,
-    meal_instruction: 'Sebelum tidur',
-    schedule_times: ['22:00'],
-  },
-];
+function getMalaysiaDateOnly(offsetDays = 0): string {
+  return getMalaysiaISOString(offsetDays).slice(0, 10);
+}
 
 const EMPTY_MEDICATION: PrescribedMedication = {
   reg_no: '',
   mdc_code: '',
   product_name: '',
   generic_name: '',
-  dose_per_intake: '',
+  dose_per_intake: '1 biji',
   frequency_per_day: 1,
-  meal_instruction: '',
-  schedule_times: [],
+  meal_instruction: 'Selepas makan',
+  schedule_times: ['08:00'],
   diagnosis: '',
   duration_days: 30,
   total_pills_dispensed: 30,
@@ -243,10 +216,15 @@ const styles: Record<string, React.CSSProperties> = {
 export default function HospitalDischargePage() {
   const navigate = useNavigate();
 
-  // Block 1: Patients + Live Search
-  const [patients, setPatients] = useState<PatientOption[]>(FALLBACK_PATIENTS);
-  const [selectedPatient, setSelectedPatient] = useState<PatientOption>(FALLBACK_PATIENTS[0]);
+  // Data sebenar daripada Supabase (tiada data palsu hardcoded)
+  const [patients, setPatients] = useState<PatientOption[]>([]);
+  const [selectedPatient, setSelectedPatient] = useState<PatientOption | null>(null);
   const [patientSearch, setPatientSearch] = useState<string>('');
+
+  const [doctors, setDoctors] = useState<DoctorOption[]>([]);
+  const [diseases, setDiseases] = useState<DiseaseOption[]>([]);
+  const [medCatalog, setMedCatalog] = useState<MedicationCatalogItem[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState<boolean>(true);
 
   const filteredPatients = patients.filter((p) => {
     const q = patientSearch.trim().toLowerCase();
@@ -258,56 +236,82 @@ export default function HospitalDischargePage() {
     );
   });
 
-  // Block 2: Unselected by default
+  // Blok 2: Tidak dipilih secara lalai
   const [department, setDepartment] = useState<string>('');
   const [doctorName, setDoctorName] = useState<string>('');
   const [diagnosis, setDiagnosis] = useState<string>('');
 
-  // Block 3: Unselected by default
+  // Blok 3: Tidak dipilih secara lalai
   const [medications, setMedications] = useState<PrescribedMedication[]>([{ ...EMPTY_MEDICATION }]);
 
-  // Block 4: Appointments & Remarks
-  const defaultRefill = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  const defaultTca = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10);
-
-  const [farmasiRefillDate, setFarmasiRefillDate] = useState<string>(defaultRefill);
-  const [doctorTcaDate, setDoctorTcaDate] = useState<string>(defaultTca);
+  // Blok 4: Temujanji & Catatan (Tarikh mengikut waktu Malaysia)
+  const [farmasiRefillDate, setFarmasiRefillDate] = useState<string>(() => getMalaysiaDateOnly(30));
+  const [doctorTcaDate, setDoctorTcaDate] = useState<string>(() => getMalaysiaDateOnly(45));
   const [fastingRequired, setFastingRequired] = useState<boolean>(true);
-    const [doctorRemarks, setDoctorRemarks] = useState<string>(
+  const [doctorRemarks, setDoctorRemarks] = useState<string>(
     'Ambil ujian darah 3 hari sebelum TCA; pantau pening kepala.'
   );
 
-  // Submission state
+  // Status penghantaran
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/patients`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setPatients(data);
-          setSelectedPatient(data[0]);
+    setIsLoadingData(true);
+    Promise.all([
+      fetch(`${API_BASE}/api/patients`).then((r) => r.json()),
+      fetch(`${API_BASE}/api/doctors`).then((r) => r.json()),
+      fetch(`${API_BASE}/api/diseases`).then((r) => r.json()),
+      fetch(`${API_BASE}/api/medications`).then((r) => r.json()),
+    ])
+      .then(([patientsRes, doctorsRes, diseasesRes, medsRes]) => {
+        if (Array.isArray(patientsRes)) {
+          setPatients(patientsRes);
+          if (patientsRes.length > 0) setSelectedPatient(patientsRes[0]);
         }
+        if (Array.isArray(doctorsRes)) setDoctors(doctorsRes);
+        if (Array.isArray(diseasesRes)) setDiseases(diseasesRes);
+        if (Array.isArray(medsRes)) setMedCatalog(medsRes);
       })
       .catch(() => {
-        // Keep FALLBACK_PATIENTS if backend is offline
-      });
+        setErrorMsg('Gagal memuatkan rekod hospital daripada pelayan backend.');
+      })
+      .finally(() => setIsLoadingData(false));
   }, []);
 
+  const departments = Array.from(new Set(doctors.map((d) => d.department))).filter(Boolean);
+  const filteredDoctors = doctors.filter((d) => d.department === department);
+
   const handleMedicationSelect = (index: number, regNo: string) => {
-    const preset = KKM_MEDICATIONS.find((m) => m.reg_no === regNo);
-    if (!preset) return;
+    const selected = medCatalog.find((m) => m.reg_no === regNo);
+    if (!selected) return;
+
+    const freq = Number(selected.frequency_per_day) || 1;
+    const defaultTimes =
+      Array.isArray(selected.schedule_times) && selected.schedule_times.length > 0
+        ? selected.schedule_times
+        : freq === 2
+          ? ['08:00', '20:00']
+          : freq === 3
+            ? ['08:00', '14:00', '20:00']
+            : ['08:00'];
 
     setMedications((prev) =>
       prev.map((item, i) =>
         i === index
           ? {
-              ...preset,
-              diagnosis: item.diagnosis,
-              duration_days: item.duration_days,
-              total_pills_dispensed: item.duration_days * preset.frequency_per_day,
+              ...item,
+              medication_id: selected.id,
+              reg_no: selected.reg_no,
+              mdc_code: selected.mdc_code,
+              product_name: selected.product_name,
+              generic_name: selected.generic_name,
+              dose_per_intake: selected.dose_per_intake || '1 biji',
+              frequency_per_day: freq,
+              meal_instruction: selected.meal_instruction || 'Selepas makan',
+              schedule_times: defaultTimes,
+              total_pills_dispensed: item.duration_days * freq,
             }
           : item
       )
@@ -348,7 +352,12 @@ export default function HospitalDischargePage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-        if (!department || !doctorName) {
+    if (!selectedPatient) {
+      setErrorMsg('Sila pilih pesakit sebelum meneruskan discaj.');
+      return;
+    }
+
+    if (!department || !doctorName) {
       setErrorMsg('Sila pilih Jabatan dan Doktor Yang Merawat sebelum discaj.');
       return;
     }
@@ -360,6 +369,9 @@ export default function HospitalDischargePage() {
 
     setIsSubmitting(true);
 
+    // Masa tepat waktu Malaysia (+08:00) dirakam pada saat butang Discaj ditekan
+    const triggeredAtMalaysiaTime = getMalaysiaISOString();
+
     const payload = {
       patient_profile: selectedPatient,
       encounter: {
@@ -367,7 +379,7 @@ export default function HospitalDischargePage() {
         department,
         doctor_name: doctorName,
         diagnosis,
-        discharge_timestamp: new Date().toISOString(),
+        discharge_timestamp: triggeredAtMalaysiaTime,
       },
       medications,
       appointments: {
@@ -392,16 +404,20 @@ export default function HospitalDischargePage() {
 
       const savedPayload = {
         ...payload,
+        encounter: {
+          ...payload.encounter,
+          discharge_timestamp: data.discharge_timestamp || triggeredAtMalaysiaTime,
+        },
         qr_activation_token: data.qr_activation_token,
       };
 
-            localStorage.setItem('latest_discharge', JSON.stringify(savedPayload));
+      localStorage.setItem('latest_discharge', JSON.stringify(savedPayload));
       setSuccessMsg('Rekod discaj berjaya disimpan!');
 
       setTimeout(() => {
         navigate('/summary', { state: { dischargeData: savedPayload } });
-      }, 1000);
-        } catch (err) {
+      }, 800);
+    } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal menghantar discaj');
     } finally {
       setIsSubmitting(false);
@@ -412,7 +428,7 @@ export default function HospitalDischargePage() {
     <div style={styles.page}>
       <div style={styles.header}>
         <div>
-                    <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Simulator Discaj Hospital</h1>
+          <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Simulator Discaj Hospital</h1>
           <p style={{ margin: '0.25rem 0 0', opacity: 0.9, fontSize: '0.9rem' }}>
             Pilih pesakit, doktor yang merawat, dan ubatan KKM untuk memulakan discaj.
           </p>
@@ -427,9 +443,9 @@ export default function HospitalDischargePage() {
       </div>
 
       <form onSubmit={handleSubmit}>
-        {/* BLOCK 1: Patient & Caregiver Profile */}
+        {/* BLOK 1: Profil Pesakit & Penjaga */}
         <div style={styles.card}>
-                    <h2 style={styles.cardTitle}>Blok 1: Profil Pesakit &amp; Penjaga</h2>
+          <h2 style={styles.cardTitle}>Blok 1: Profil Pesakit &amp; Penjaga</h2>
 
           <label style={styles.label}>
             Cari Pesakit (Nama, MRN atau IC):
@@ -442,12 +458,10 @@ export default function HospitalDischargePage() {
             />
           </label>
 
-          {/* Match Counter */}
           <div style={{ fontSize: '0.8rem', color: '#475569', margin: '0.4rem 0 0.6rem' }}>
             Memaparkan <strong>{filteredPatients.length}</strong> daripada <strong>{patients.length}</strong> pesakit
           </div>
 
-          {/* Scrollable Results List */}
           <div
             style={{
               maxHeight: 170,
@@ -457,13 +471,17 @@ export default function HospitalDischargePage() {
               background: '#ffffff',
             }}
           >
-            {filteredPatients.length === 0 ? (
-                            <div style={{ padding: '0.75rem', fontSize: '0.88rem', color: '#64748b' }}>
+            {isLoadingData ? (
+              <div style={{ padding: '0.75rem', fontSize: '0.88rem', color: '#64748b' }}>
+                Memuatkan senarai pesakit daripada pangkalan data...
+              </div>
+            ) : filteredPatients.length === 0 ? (
+              <div style={{ padding: '0.75rem', fontSize: '0.88rem', color: '#64748b' }}>
                 Tiada pesakit yang sepadan dijumpai.
               </div>
             ) : (
               filteredPatients.map((p) => {
-                const isSelected = p.mrn === selectedPatient.mrn;
+                const isSelected = selectedPatient?.mrn === p.mrn;
                 return (
                   <div
                     key={p.mrn}
@@ -488,23 +506,24 @@ export default function HospitalDischargePage() {
             )}
           </div>
 
-          {/* Selected Patient Summary Box */}
-                    <div style={styles.infoBox}>
-            <div><strong>Dipilih:</strong> {selectedPatient.full_name} ({selectedPatient.mrn})</div>
-            <div><strong>IC Sintetik:</strong> {selectedPatient.synthetic_ic}</div>
-            <div>
-              <strong>Bahasa Pilihan:</strong>{' '}
-              {selectedPatient.preferred_language === 'ms' ? 'Bahasa Melayu (ms)' : 'Bahasa Inggeris (en)'}
+          {selectedPatient && (
+            <div style={styles.infoBox}>
+              <div><strong>Dipilih:</strong> {selectedPatient.full_name} ({selectedPatient.mrn})</div>
+              <div><strong>IC Sintetik:</strong> {selectedPatient.synthetic_ic}</div>
+              <div>
+                <strong>Bahasa Pilihan:</strong>{' '}
+                {selectedPatient.preferred_language === 'ms' ? 'Bahasa Melayu (ms)' : 'Bahasa Inggeris (en)'}
+              </div>
+              <div>
+                <strong>Penjaga:</strong> {selectedPatient.caregiver_name} ({selectedPatient.caregiver_phone})
+              </div>
             </div>
-            <div>
-              <strong>Penjaga:</strong> {selectedPatient.caregiver_name} ({selectedPatient.caregiver_phone})
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* BLOCK 2: Illness & Encounter */}
+        {/* BLOK 2: Penyakit & Rawatan */}
         <div style={styles.card}>
-                    <h2 style={styles.cardTitle}>Blok 2: Penyakit &amp; Rawatan</h2>
+          <h2 style={styles.cardTitle}>Blok 2: Penyakit &amp; Rawatan</h2>
           <div style={styles.grid}>
             <label style={styles.label}>
               Jabatan / Seksyen:
@@ -520,7 +539,7 @@ export default function HospitalDischargePage() {
                 <option value="" disabled>
                   -- Pilih Jabatan / Seksyen --
                 </option>
-                {Object.keys(DOCTORS_BY_DEPARTMENT).map((dept) => (
+                {departments.map((dept) => (
                   <option key={dept} value={dept}>
                     {dept}
                   </option>
@@ -528,7 +547,7 @@ export default function HospitalDischargePage() {
               </select>
             </label>
 
-                        <label style={styles.label}>
+            <label style={styles.label}>
               Doktor Yang Merawat:
               <select
                 required
@@ -540,17 +559,16 @@ export default function HospitalDischargePage() {
                 <option value="" disabled>
                   -- Pilih Doktor Yang Merawat --
                 </option>
-                {department &&
-                  DOCTORS_BY_DEPARTMENT[department].map((doc) => (
-                    <option key={doc} value={doc}>
-                      {doc}
-                    </option>
-                  ))}
+                {filteredDoctors.map((doc) => (
+                  <option key={doc.id} value={doc.doctor_name}>
+                    {doc.doctor_name}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
 
-                    <label style={{ ...styles.label, marginTop: '0.85rem' }}>
+          <label style={{ ...styles.label, marginTop: '0.85rem' }}>
             Diagnosis Utama:
             <select
               required
@@ -561,18 +579,18 @@ export default function HospitalDischargePage() {
               <option value="" disabled>
                 -- Pilih Diagnosis Utama --
               </option>
-              {DIAGNOSIS_OPTIONS.map((diag) => (
-                <option key={diag} value={diag}>
-                  {diag}
+              {diseases.map((d) => (
+                <option key={d.id} value={d.disease_name}>
+                  {d.disease_name} ({d.icd10_code})
                 </option>
               ))}
             </select>
           </label>
         </div>
 
-        {/* BLOCK 3: Prescribed Medications (KKM / NPRA) */}
+        {/* BLOK 3: Ubatan Dipreskripsi (KKM / NPRA) */}
         <div style={styles.card}>
-                    <h2 style={styles.cardTitle}>Blok 3: Ubatan Dipreskripsi (KKM / NPRA)</h2>
+          <h2 style={styles.cardTitle}>Blok 3: Ubatan Dipreskripsi (KKM / NPRA)</h2>
           {medications.map((med, idx) => (
             <div key={idx} style={styles.medRow}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
@@ -600,15 +618,15 @@ export default function HospitalDischargePage() {
                     <option value="" disabled>
                       -- Pilih Ubatan KKM --
                     </option>
-                    {KKM_MEDICATIONS.map((m) => (
-                      <option key={m.reg_no} value={m.reg_no}>
+                    {medCatalog.map((m) => (
+                      <option key={m.id} value={m.reg_no}>
                         {m.product_name}
                       </option>
                     ))}
                   </select>
                 </label>
 
-                                <label style={styles.label}>
+                <label style={styles.label}>
                   Tempoh (Hari):
                   <input
                     type="number"
@@ -620,7 +638,7 @@ export default function HospitalDischargePage() {
                 </label>
               </div>
 
-                            <label style={{ ...styles.label, marginTop: '0.6rem' }}>
+              <label style={{ ...styles.label, marginTop: '0.6rem' }}>
                 Diagnosis (untuk ubatan ini):
                 <select
                   required
@@ -631,16 +649,16 @@ export default function HospitalDischargePage() {
                   <option value="" disabled>
                     -- Pilih Diagnosis untuk Ubatan --
                   </option>
-                  {DIAGNOSIS_OPTIONS.map((diag) => (
-                    <option key={diag} value={diag}>
-                      {diag}
+                  {diseases.map((d) => (
+                    <option key={d.id} value={d.disease_name}>
+                      {d.disease_name}
                     </option>
                   ))}
                 </select>
               </label>
 
               {med.product_name !== '' && (
-                                <div style={{ ...styles.infoBox, marginTop: '0.6rem' }}>
+                <div style={{ ...styles.infoBox, marginTop: '0.6rem' }}>
                   <strong>No. Pendaftaran:</strong> {med.reg_no} | <strong>MDC:</strong> {med.mdc_code} |{' '}
                   <strong>Generik:</strong> {med.generic_name}
                   <br />
@@ -652,14 +670,14 @@ export default function HospitalDischargePage() {
             </div>
           ))}
 
-                    <button type="button" onClick={addMedication} style={styles.btnSecondary}>
+          <button type="button" onClick={addMedication} style={styles.btnSecondary}>
             + Tambah Ubatan
           </button>
         </div>
 
-        {/* BLOCK 4: Appointments & Remarks */}
+        {/* BLOK 4: Temujanji & Catatan */}
         <div style={styles.card}>
-                    <h2 style={styles.cardTitle}>Blok 4: Temujanji &amp; Catatan</h2>
+          <h2 style={styles.cardTitle}>Blok 4: Temujanji &amp; Catatan</h2>
           <div style={styles.grid}>
             <label style={styles.label}>
               Tarikh Ambil Ubat Susulan (Farmasi / MyUBAT):
@@ -704,7 +722,7 @@ export default function HospitalDischargePage() {
           </label>
         </div>
 
-                <button type="submit" disabled={isSubmitting} style={styles.btnPrimary}>
+        <button type="submit" disabled={isSubmitting} style={styles.btnPrimary}>
           {isSubmitting ? 'Menghantar Discaj...' : 'Discaj Pesakit & Mulakan Rawatan'}
         </button>
 
@@ -714,7 +732,7 @@ export default function HospitalDischargePage() {
           </div>
         )}
 
-                {errorMsg && (
+        {errorMsg && (
           <div style={styles.bannerError}>
             <strong>Ralat:</strong> {errorMsg}
           </div>

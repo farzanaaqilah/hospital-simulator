@@ -9,6 +9,25 @@ const PORT = process.env.PORT || 4000;
 app.use(cors());
 app.use(express.json());
 
+// Helper: Generate exact Malaysia Time ISO string (+08:00)
+function getMalaysiaISOString(dateInput?: string | Date): string {
+  const date = dateInput ? new Date(dateInput) : new Date();
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kuala_Lumpur',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+
+  const get = (type: string) => parts.find((p) => p.type === type)?.value || '00';
+  const hour = get('hour') === '24' ? '00' : get('hour');
+  return `${get('year')}-${get('month')}-${get('day')}T${hour}:${get('minute')}:${get('second')}+08:00`;
+}
+
 app.get('/', (_req: Request, res: Response) => {
   res.json({ status: 'E-Ubat Backend is running' });
 });
@@ -19,6 +38,39 @@ app.get('/api/patients', async (_req: Request, res: Response) => {
     .from('patients')
     .select('*, prescribed_medications(*, doctors(doctor_name, department))')
     .order('mrn', { ascending: true });
+
+  if (error) return res.status(400).json({ error: error.message });
+  return res.json(data);
+});
+
+// GET real doctors from Supabase
+app.get('/api/doctors', async (_req: Request, res: Response) => {
+  const { data, error } = await supabase
+    .from('doctors')
+    .select('*')
+    .order('department', { ascending: true });
+
+  if (error) return res.status(400).json({ error: error.message });
+  return res.json(data);
+});
+
+// GET real diseases from Supabase
+app.get('/api/diseases', async (_req: Request, res: Response) => {
+  const { data, error } = await supabase
+    .from('diseases')
+    .select('*')
+    .order('disease_name', { ascending: true });
+
+  if (error) return res.status(400).json({ error: error.message });
+  return res.json(data);
+});
+
+// GET real KKM medications from Supabase
+app.get('/api/medications', async (_req: Request, res: Response) => {
+  const { data, error } = await supabase
+    .from('medications')
+    .select('*')
+    .order('product_name', { ascending: true });
 
   if (error) return res.status(400).json({ error: error.message });
   return res.json(data);
@@ -78,7 +130,9 @@ app.post('/api/discharge', async (req: Request, res: Response) => {
     }
 
     const qrToken = `MG-${patient.mrn}-${Date.now().toString(36).toUpperCase()}`;
-    const dischargeTs = encounter?.discharge_timestamp || new Date().toISOString();
+    const dischargeTs = encounter?.discharge_timestamp
+      ? getMalaysiaISOString(encounter.discharge_timestamp)
+      : getMalaysiaISOString();
 
     let savedMedications: unknown[] = [];
     if (Array.isArray(medications) && medications.length > 0) {
@@ -147,6 +201,7 @@ app.post('/api/discharge', async (req: Request, res: Response) => {
     return res.status(201).json({
       message: 'Discharge record saved to Supabase',
       qr_activation_token: qrToken,
+      discharge_timestamp: dischargeTs,
       patient,
       medications: savedMedications,
     });
