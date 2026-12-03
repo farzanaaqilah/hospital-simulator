@@ -341,9 +341,22 @@ export default function HospitalDischargePage() {
     );
   };
 
-  const handleMedDiagnosisChange = (index: number, nextDiag: string) => {
+    const handleMedDiagnosisChange = (index: number, nextDiag: string) => {
     setMedications((prev) =>
       prev.map((item, i) => (i === index ? { ...item, diagnosis: nextDiag } : item))
+    );
+  };
+
+  const handleScheduleTimeChange = (index: number, timeIdx: number, value: string) => {
+    setMedications((prev) =>
+      prev.map((item, i) =>
+        i === index
+          ? {
+              ...item,
+              schedule_times: item.schedule_times.map((t, ti) => (ti === timeIdx ? value : t)),
+            }
+          : item
+      )
     );
   };
 
@@ -665,15 +678,36 @@ export default function HospitalDischargePage() {
                 </select>
               </label>
 
-              {med.product_name !== '' && (
-                <div style={{ ...styles.infoBox, marginTop: '0.6rem' }}>
-                  <strong>No. Pendaftaran:</strong> {med.reg_no} | <strong>MDC:</strong> {med.mdc_code} |{' '}
-                  <strong>Generik:</strong> {med.generic_name}
-                  <br />
-                  <strong>Dos:</strong> {med.dose_per_intake}, {med.frequency_per_day}x/sehari (
-                  {med.meal_instruction}) | <strong>Jadual:</strong> {med.schedule_times.join(', ')} |{' '}
-                  <strong>Jumlah Pil:</strong> {med.total_pills_dispensed}
-                </div>
+                            {med.product_name !== '' && (
+                <>
+                  <div style={{ ...styles.grid, marginTop: '0.6rem' }}>
+                    {med.schedule_times.map((time, timeIdx) => (
+                      <label key={timeIdx} style={styles.label}>
+                        {med.schedule_times.length > 1
+                          ? `Masa ${timeIdx + 1}:`
+                          : 'Masa:'}
+                        <input
+                          type="time"
+                          required
+                          style={styles.input}
+                          value={time}
+                          onChange={(e) =>
+                            handleScheduleTimeChange(idx, timeIdx, e.target.value)
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+
+                  <div style={{ ...styles.infoBox, marginTop: '0.6rem' }}>
+                    <strong>No. Pendaftaran:</strong> {med.reg_no} | <strong>MDC:</strong> {med.mdc_code} |{' '}
+                    <strong>Generik:</strong> {med.generic_name}
+                    <br />
+                    <strong>Dos:</strong> {med.dose_per_intake}, {med.frequency_per_day}x/sehari (
+                    {med.meal_instruction}) | <strong>Jadual:</strong> {med.schedule_times.join(', ')} |{' '}
+                    <strong>Jumlah Pil:</strong> {med.total_pills_dispensed}
+                  </div>
+                </>
               )}
             </div>
           ))}
