@@ -188,23 +188,5 @@ export function generateDischargePdf(data: DischargePdfData): Blob {
   compactField('Perlu Berpuasa', data.appointments.fasting_required ? 'Ya' : 'Tidak');
   field('Catatan Doktor', data.appointments.doctor_remarks);
 
-  // --- Footer: QR token ---
-  if (y < BOTTOM_LIMIT - 6 && data.qr_activation_token) {
-    y += 3;
-    doc.setDrawColor(100, 116, 139);
-    doc.setLineWidth(0.2);
-    doc.setLineDashPattern([1, 1], 0);
-    doc.line(MARGIN, y, PAGE_WIDTH - MARGIN, y);
-    doc.setLineDashPattern([], 0);
-    y += 5;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(51, 65, 85);
-    doc.text('Token Pengaktifan QR:', MARGIN, y);
-    doc.setFont('courier', 'normal');
-    doc.setTextColor(15, 23, 42);
-    doc.text(data.qr_activation_token, MARGIN + 36, y);
-  }
-
   return doc.output('blob');
 }

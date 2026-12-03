@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { generateDischargePdf } from './utils/dischargePdf';
 import { sendDischargePdfToEUbat } from './api/eUbatClient';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://hospital-simulator-backend.vercel.app';
+const API_BASE = 'https://hospital-simulator-backend.vercel.app';
+
 
 interface DischargeData {
   id?: string;
@@ -127,12 +128,12 @@ export default function EncounterSummaryPage() {
     { type: 'success' | 'error'; text: string } | null
   >(null);
 
-  useEffect(() => {
-    setIsLoadingHistory(true);
+    useEffect(() => {
+    let cancelled = false;
     fetch(`${API_BASE}/api/patients`)
       .then((res) => res.json())
       .then((patients) => {
-        if (!Array.isArray(patients)) return;
+        if (cancelled || !Array.isArray(patients)) return;
 
         const allDischarges: DischargeData[] = [];
 
@@ -208,7 +209,7 @@ export default function EncounterSummaryPage() {
           b.encounter.discharge_timestamp.localeCompare(a.encounter.discharge_timestamp)
         );
 
-        if (allDischarges.length > 0) {
+                if (allDischarges.length > 0) {
           setHistoryList(allDischarges);
           if (!fromRouter?.patient_profile) {
             setData(allDischarges[0]);
@@ -216,7 +217,12 @@ export default function EncounterSummaryPage() {
         }
       })
       .catch(() => {})
-      .finally(() => setIsLoadingHistory(false));
+      .finally(() => {
+        if (!cancelled) setIsLoadingHistory(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filteredHistory = historyList.filter((item) => {
@@ -591,12 +597,7 @@ export default function EncounterSummaryPage() {
               </p>
             </div>
 
-            {normalizedDischargeData.qr_activation_token && (
-              <div style={{ marginTop: '1.25rem', paddingTop: '0.75rem', borderTop: '1px dashed #64748b', fontSize: '10pt' }}>
-                <strong>Token Pengaktifan QR:</strong> <code>{normalizedDischargeData.qr_activation_token}</code>
-              </div>
-            )}
-          </div>
+                      </div>
         )}
       </div>
     </div>

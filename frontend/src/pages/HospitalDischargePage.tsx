@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://hospital-simulator-backend.vercel.app';
+const API_BASE = 'https://hospital-simulator-backend.vercel.app';
 
 // --- Types ---
 
@@ -216,7 +216,7 @@ const styles: Record<string, React.CSSProperties> = {
 export default function HospitalDischargePage() {
   const navigate = useNavigate();
 
-  // Data sebenar daripada Supabase (tiada data palsu hardcoded)
+  // Data sebenar daripada Supabase
   const [patients, setPatients] = useState<PatientOption[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<PatientOption | null>(null);
   const [patientSearch, setPatientSearch] = useState<string>('');
@@ -258,7 +258,7 @@ export default function HospitalDischargePage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    setIsLoadingData(true);
+    let cancelled = false;
     Promise.all([
       fetch(`${API_BASE}/api/patients`).then((r) => r.json()),
       fetch(`${API_BASE}/api/doctors`).then((r) => r.json()),
@@ -266,6 +266,7 @@ export default function HospitalDischargePage() {
       fetch(`${API_BASE}/api/medications`).then((r) => r.json()),
     ])
       .then(([patientsRes, doctorsRes, diseasesRes, medsRes]) => {
+        if (cancelled) return;
         if (Array.isArray(patientsRes)) {
           setPatients(patientsRes);
           if (patientsRes.length > 0) setSelectedPatient(patientsRes[0]);
@@ -275,9 +276,16 @@ export default function HospitalDischargePage() {
         if (Array.isArray(medsRes)) setMedCatalog(medsRes);
       })
       .catch(() => {
-        setErrorMsg('Gagal memuatkan rekod hospital daripada pelayan backend.');
+        if (!cancelled) {
+          setErrorMsg('Gagal memuatkan rekod hospital daripada pelayan backend.');
+        }
       })
-      .finally(() => setIsLoadingData(false));
+      .finally(() => {
+        if (!cancelled) setIsLoadingData(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const departments = Array.from(new Set(doctors.map((d) => d.department))).filter(Boolean);
