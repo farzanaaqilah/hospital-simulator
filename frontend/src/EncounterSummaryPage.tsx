@@ -84,6 +84,15 @@ function formatReadableMalaysiaDate(rawTs: string): string {
   });
 }
 
+// Tukar masa 24 jam (cth. 08:00) kepada format 12 jam dengan AM/PM (cth. 8:00 AM)
+function formatTime12Hour(time24: string): string {
+  const [hStr, mStr] = time24.split(':');
+  const h = Number(hStr) || 0;
+  const period = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${mStr} ${period}`;
+}
+
 export default function EncounterSummaryPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -564,9 +573,9 @@ export default function EncounterSummaryPage() {
                   <p style={{ margin: '2px 0 2px 14px', fontSize: '10.5pt' }}>
                     No. Pendaftaran: {med.reg_no} | MDC: {med.mdc_code}
                   </p>
-                  <p style={{ margin: '2px 0 2px 14px', fontSize: '10.5pt' }}>
+                                    <p style={{ margin: '2px 0 2px 14px', fontSize: '10.5pt' }}>
                     Dos: {med.dose_per_intake} | Kekerapan: {med.frequency_per_day}x sehari | Masa:{' '}
-                    {med.schedule_times.join(', ')} ({med.meal_instruction})
+                    {med.schedule_times.map(formatTime12Hour).join(', ')} ({med.meal_instruction})
                   </p>
                   <p style={{ margin: '2px 0 2px 14px', fontSize: '10.5pt' }}>
                     Tempoh: {med.duration_days} hari | Jumlah Bekalan: {med.total_pills_dispensed} biji

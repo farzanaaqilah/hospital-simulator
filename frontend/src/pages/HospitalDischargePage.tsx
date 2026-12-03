@@ -77,6 +77,15 @@ function getMalaysiaDateOnly(offsetDays = 0): string {
   return getMalaysiaISOString(offsetDays).slice(0, 10);
 }
 
+// Tukar masa 24 jam (cth. 08:00) kepada format 12 jam dengan AM/PM (cth. 8:00 AM)
+function formatTime12Hour(time24: string): string {
+  const [hStr, mStr] = time24.split(':');
+  const h = Number(hStr) || 0;
+  const period = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${mStr} ${period}`;
+}
+
 const EMPTY_MEDICATION: PrescribedMedication = {
   reg_no: '',
   mdc_code: '',
@@ -347,18 +356,28 @@ export default function HospitalDischargePage() {
     );
   };
 
-  const handleScheduleTimeChange = (index: number, timeIdx: number, value: string) => {
-    setMedications((prev) =>
-      prev.map((item, i) =>
-        i === index
-          ? {
-              ...item,
-              schedule_times: item.schedule_times.map((t, ti) => (ti === timeIdx ? value : t)),
-            }
-          : item
-      )
-    );
-  };
+    const handleScheduleTimeChange = (
+      index: number,
+      timeIdx: number,
+      hour: number,
+      minute: string,
+      period: 'AM' | 'PM'
+    ) => {
+      // Tukar jam 12 (AM/PM) kepada format 24 jam untuk simpanan
+      let h = hour % 12;
+      if (period === 'PM') h += 12;
+      const newTime = `${String(h).padStart(2, '0')}:${minute}`;
+      setMedications((prev) =>
+        prev.map((item, i) =>
+          i === index
+            ? {
+                ...item,
+                schedule_times: item.schedule_times.map((t, ti) => (ti === timeIdx ? newTime : t)),
+              }
+            : item
+        )
+      );
+    };
 
   const addMedication = () => {
     setMedications((prev) => [...prev, { ...EMPTY_MEDICATION }]);
@@ -679,32 +698,87 @@ export default function HospitalDischargePage() {
               </label>
 
                             {med.product_name !== '' && (
-                <>
-                  <div style={{ ...styles.grid, marginTop: '0.6rem' }}>
-                    {med.schedule_times.map((time, timeIdx) => (
-                      <label key={timeIdx} style={styles.label}>
-                        {med.schedule_times.length > 1
-                          ? `Masa ${timeIdx + 1}:`
-                          : 'Masa:'}
-                        <input
-                          type="time"
-                          required
-                          style={styles.input}
-                          value={time}
-                          onChange={(e) =>
-                            handleScheduleTimeChange(idx, timeIdx, e.target.value)
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
+                              <>
+                                <div style={{ ...styles.grid, marginTop: '0.6rem' }}>
+                                  {med.schedule_times.map((time, timeIdx) => {
+                                    const h24 = Number(time.split(':')[0]) || 0;
+                                    const minute = time.split(':')[1] || '00';
+                                    const period: 'AM' | 'PM' = h24 >= 12 ? 'PM' : 'AM';
+                                    const hour12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                                    return (
+                                      <div key={timeIdx} style={styles.label}>
+                                        {med.schedule_times.length > 1 ? `Masa ${timeIdx + 1}:` : 'Masa:'}
+                                        <div style={{ display: 'flex', gap: '0.35rem' }}>
+                                          <select
+                                            required
+                                            style={styles.input}
+                                            value={hour12}
+                                            onChange={(e) =>
+                                              handleScheduleTimeChange(
+                                                idx,
+                                                timeIdx,
+                                                Number(e.target.value),
+                                                minute,
+                                                period
+                                              )
+                                            }
+                                          >
+                                            {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
+                                              <option key={h} value={h}>
+                                                {h}
+                                              </option>
+                                            ))}
+                                          </select>
+                                          <select
+                                            required
+                                            style={styles.input}
+                                            value={minute}
+                                            onChange={(e) =>
+                                              handleScheduleTimeChange(
+                                                idx,
+                                                timeIdx,
+                                                hour12,
+                                                e.target.value,
+                                                period
+                                              )
+                                            }
+                                          >
+                                            {['00', '15', '30', '45'].map((m) => (
+                                              <option key={m} value={m}>
+                                                {m}
+                                              </option>
+                                            ))}
+                                          </select>
+                                          <select
+                                            required
+                                            style={styles.input}
+                                            value={period}
+                                            onChange={(e) =>
+                                              handleScheduleTimeChange(
+                                                idx,
+                                                timeIdx,
+                                                hour12,
+                                                minute,
+                                                e.target.value as 'AM' | 'PM'
+                                              )
+                                            }
+                                          >
+                                            <option value="AM">AM</option>
+                                            <option value="PM">PM</option>
+                                          </select>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
 
-                  <div style={{ ...styles.infoBox, marginTop: '0.6rem' }}>
+                                <div style={{ ...styles.infoBox, marginTop: '0.6rem' }}>
                     <strong>No. Pendaftaran:</strong> {med.reg_no} | <strong>MDC:</strong> {med.mdc_code} |{' '}
                     <strong>Generik:</strong> {med.generic_name}
                     <br />
-                    <strong>Dos:</strong> {med.dose_per_intake}, {med.frequency_per_day}x/sehari (
-                    {med.meal_instruction}) | <strong>Jadual:</strong> {med.schedule_times.join(', ')} |{' '}
+                                        <strong>Dos:</strong> {med.dose_per_intake}, {med.frequency_per_day}x/sehari (
+                    {med.meal_instruction}) | <strong>Jadual:</strong>{' '}
+                    {med.schedule_times.map(formatTime12Hour).join(', ')} |{' '}
                     <strong>Jumlah Pil:</strong> {med.total_pills_dispensed}
                   </div>
                 </>

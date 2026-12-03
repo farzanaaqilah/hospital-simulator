@@ -51,6 +51,15 @@ function cleanHospitalName(name?: string): string {
   return (name || 'HOSPITAL CYBERJAYA').replace(/\s*\(MOCK HIS\)/i, '');
 }
 
+// Tukar masa 24 jam (cth. 08:00) kepada format 12 jam dengan AM/PM (cth. 8:00 AM)
+function formatTime12Hour(time24: string): string {
+  const [hStr, mStr] = time24.split(':');
+  const h = Number(hStr) || 0;
+  const period = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${mStr} ${period}`;
+}
+
 /**
  * Jana PDF A4 1 halaman Ringkasan Discaj (Bahasa Melayu)
  * yang mengandungi kesemua 4 blok. Dipotong dengan rapi jika kandungan terlalu panjang.
@@ -156,7 +165,9 @@ export function generateDischargePdf(data: DischargePdfData): Blob {
     compactField('MDC', med.mdc_code);
     compactField(
       'Dos',
-      `${med.dose_per_intake} | ${med.frequency_per_day}x/sehari | ${med.schedule_times.join(', ')} (${med.meal_instruction})`
+      `${med.dose_per_intake} | ${med.frequency_per_day}x/sehari | ${med.schedule_times
+        .map(formatTime12Hour)
+        .join(', ')} (${med.meal_instruction})`
     );
     compactField(
       'Tempoh / Jumlah',
