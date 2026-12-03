@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { generateDischargePdf } from './utils/dischargePdf';
 import { sendDischargePdfToEUbat } from './api/eUbatClient';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://hospital-simulator-backend.vercel.app';
 
 interface DischargeData {
   id?: string;
