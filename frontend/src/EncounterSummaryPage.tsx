@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  translateDepartment,
+  translateDisease,
+  translateMealInstruction,
+} from './utils/translations';
 
 const API_BASE = 'https://hospital-simulator-backend.vercel.app';
 
@@ -173,12 +178,12 @@ export default function EncounterSummaryPage() {
                 caregiver_name: String(p.caregiver_name || ''),
                 caregiver_phone: String(p.caregiver_phone || ''),
               },
-              encounter: {
+                            encounter: {
                 hospital_source: String(first.hospital_source || 'HOSPITAL CYBERJAYA').replace(
                   /\s*\(MOCK HIS\)/i,
                   ''
                 ),
-                department: doctorInfo.department || 'Klinik Perubatan Am (MOPD)',
+                department: doctorInfo.department || 'Perubatan Am (MOPD)',
                 doctor_name: doctorInfo.doctor_name || 'Doktor Yang Merawat',
                 diagnosis: String(first.diagnosis || '-'),
                 discharge_timestamp: formatMalaysiaTimestamp(rawTs),
@@ -408,8 +413,8 @@ export default function EncounterSummaryPage() {
                     <div style={{ fontSize: '0.78rem', color: '#1d4ed8', fontWeight: 600 }}>
                       {item.patient_profile.mrn} • {item.medications.length} ubatan
                     </div>
-                    <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: 2 }}>
-                      {item.encounter.diagnosis}
+                                        <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: 2 }}>
+                      {translateDisease(item.encounter.diagnosis)}
                     </div>
                     <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 2 }}>
                       {formatReadableMalaysiaDate(item.encounter.discharge_timestamp)} (MYT)
@@ -487,9 +492,9 @@ export default function EncounterSummaryPage() {
               <h3 style={{ margin: '0 0 8px', fontSize: '11pt', fontWeight: 700, color: '#1e3a8a', borderBottom: '1px solid #94a3b8', paddingBottom: 3 }}>
                 2. RAWATAN KLINIKAL
               </h3>
-              <p style={{ margin: '3px 0' }}><strong>Jabatan:</strong> {normalizedDischargeData.encounter.department}</p>
+                            <p style={{ margin: '3px 0' }}><strong>Jabatan:</strong> {translateDepartment(normalizedDischargeData.encounter.department)}</p>
               <p style={{ margin: '3px 0' }}><strong>Doktor:</strong> {normalizedDischargeData.encounter.doctor_name}</p>
-              <p style={{ margin: '3px 0' }}><strong>Diagnosis:</strong> {normalizedDischargeData.encounter.diagnosis}</p>
+              <p style={{ margin: '3px 0' }}><strong>Diagnosis:</strong> {translateDisease(normalizedDischargeData.encounter.diagnosis)}</p>
             </div>
 
             {/* 3. Prescribed Medications (NPRA / KKM) */}
@@ -506,9 +511,9 @@ export default function EncounterSummaryPage() {
                     No. Pendaftaran: {med.reg_no} | MDC: {med.mdc_code}
                   </p>
                                     <p style={{ margin: '2px 0 2px 14px', fontSize: '10.5pt' }}>
-                    Dos: {med.dose_per_intake} | Kekerapan: {med.frequency_per_day}x sehari | Masa:{' '}
-                    {med.schedule_times.map(formatTime12Hour).join(', ')} ({med.meal_instruction})
-                  </p>
+                                      Dos: {med.dose_per_intake} | Kekerapan: {med.frequency_per_day}x sehari | Masa:{' '}
+                                      {med.schedule_times.map(formatTime12Hour).join(', ')} ({translateMealInstruction(med.meal_instruction)})
+                                    </p>
                   <p style={{ margin: '2px 0 2px 14px', fontSize: '10.5pt' }}>
                     Tempoh: {med.duration_days} hari | Jumlah Bekalan: {med.total_pills_dispensed} biji
                   </p>

@@ -1,5 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  translateDepartment,
+  translateDisease,
+  translateMealInstruction,
+} from '../utils/translations';
 
 const API_BASE = 'https://hospital-simulator-backend.vercel.app';
 
@@ -576,12 +581,12 @@ export default function HospitalDischargePage() {
                   setDoctorName('');
                 }}
               >
-                <option value="" disabled>
+                                <option value="" disabled>
                   -- Pilih Jabatan / Seksyen --
                 </option>
                 {departments.map((dept) => (
                   <option key={dept} value={dept}>
-                    {dept}
+                    {translateDepartment(dept)}
                   </option>
                 ))}
               </select>
@@ -621,7 +626,7 @@ export default function HospitalDischargePage() {
               </option>
               {diseases.map((d) => (
                 <option key={d.id} value={d.disease_name}>
-                  {d.disease_name} ({d.icd10_code})
+                  {translateDisease(d.disease_name)} ({d.icd10_code})
                 </option>
               ))}
             </select>
@@ -678,7 +683,7 @@ export default function HospitalDischargePage() {
                 </label>
               </div>
 
-              <label style={{ ...styles.label, marginTop: '0.6rem' }}>
+                            <label style={{ ...styles.label, marginTop: '0.6rem' }}>
                 Diagnosis (untuk ubatan ini):
                 <select
                   required
@@ -691,7 +696,7 @@ export default function HospitalDischargePage() {
                   </option>
                   {diseases.map((d) => (
                     <option key={d.id} value={d.disease_name}>
-                      {d.disease_name}
+                      {translateDisease(d.disease_name)}
                     </option>
                   ))}
                 </select>
@@ -777,9 +782,9 @@ export default function HospitalDischargePage() {
                     <strong>Generik:</strong> {med.generic_name}
                     <br />
                                         <strong>Dos:</strong> {med.dose_per_intake}, {med.frequency_per_day}x/sehari (
-                    {med.meal_instruction}) | <strong>Jadual:</strong>{' '}
-                    {med.schedule_times.map(formatTime12Hour).join(', ')} |{' '}
-                    <strong>Jumlah Pil:</strong> {med.total_pills_dispensed}
+                                        {translateMealInstruction(med.meal_instruction)}) | <strong>Jadual:</strong>{' '}
+                                        {med.schedule_times.map(formatTime12Hour).join(', ')} |{' '}
+                                        <strong>Jumlah Pil:</strong> {med.total_pills_dispensed}
                   </div>
                 </>
               )}

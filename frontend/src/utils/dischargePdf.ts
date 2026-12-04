@@ -1,4 +1,9 @@
 import { jsPDF } from 'jspdf';
+import {
+  translateDepartment,
+  translateDisease,
+  translateMealInstruction,
+} from './translations';
 
 /**
  * Bentuk data discaj yang digunakan untuk menjana PDF 1 halaman.
@@ -142,9 +147,9 @@ export function generateDischargePdf(data: DischargePdfData): Blob {
 
   // --- BLOK 2: Rawatan Klinikal ---
   sectionTitle('2. RAWATAN KLINIKAL');
-  field('Jabatan', data.encounter.department);
+  field('Jabatan', translateDepartment(data.encounter.department));
   field('Doktor', data.encounter.doctor_name);
-  field('Diagnosis', data.encounter.diagnosis);
+  field('Diagnosis', translateDisease(data.encounter.diagnosis));
   y += 2;
 
   // --- BLOK 3: Ubatan Dipreskripsi ---
@@ -167,14 +172,14 @@ export function generateDischargePdf(data: DischargePdfData): Blob {
       'Dos',
       `${med.dose_per_intake} | ${med.frequency_per_day}x/sehari | ${med.schedule_times
         .map(formatTime12Hour)
-        .join(', ')} (${med.meal_instruction})`
+        .join(', ')} (${translateMealInstruction(med.meal_instruction)})`
     );
     compactField(
       'Tempoh / Jumlah',
       `${med.duration_days} hari | ${med.total_pills_dispensed} biji`
     );
     if (med.diagnosis) {
-      compactField('Diagnosis', med.diagnosis);
+      compactField('Diagnosis', translateDisease(med.diagnosis));
     }
     y += 1.5;
   });

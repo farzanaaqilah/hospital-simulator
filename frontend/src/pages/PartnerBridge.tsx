@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { generateDischargePdf, type DischargePdfData } from '../utils/dischargePdf';
 import { sendDischargePdfToEUbat } from '../api/eUbatClient';
+import { translateDisease } from '../utils/translations';
 
 /**
  * Halaman Penghantaran Automatik E-Ubat.
@@ -163,7 +164,7 @@ export default function PartnerBridge() {
           >
             <div><strong>Pesakit:</strong> {dischargeData.patient_profile.full_name}</div>
             <div><strong>MRN:</strong> {dischargeData.patient_profile.mrn}</div>
-            <div><strong>Diagnosis:</strong> {dischargeData.encounter.diagnosis}</div>
+            <div><strong>Diagnosis:</strong> {translateDisease(dischargeData.encounter.diagnosis)}</div>
             <div><strong>Ubatan:</strong> {dischargeData.medications.length} item</div>
           </div>
         )}
