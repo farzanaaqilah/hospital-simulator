@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { generateDischargePdf } from './utils/dischargePdf';
-import { sendDischargePdfToEUbat } from './api/eUbatClient';
 
 const API_BASE = 'https://hospital-simulator-backend.vercel.app';
 
@@ -131,12 +129,6 @@ export default function EncounterSummaryPage() {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [isLoadingHistory, setIsLoadingHistory] = useState<boolean>(true);
 
-  // Status penghantaran PDF ke E-Ubat
-  const [isSendingPdf, setIsSendingPdf] = useState<boolean>(false);
-  const [pdfUploadStatus, setPdfUploadStatus] = useState<
-    { type: 'success' | 'error'; text: string } | null
-  >(null);
-
     useEffect(() => {
     let cancelled = false;
     fetch(`${API_BASE}/api/patients`)
@@ -252,7 +244,7 @@ export default function EncounterSummaryPage() {
     data?.encounter.hospital_source || 'HOSPITAL CYBERJAYA'
   ).replace(/\s*\(MOCK HIS\)/i, '');
 
-  const normalizedDischargeData: DischargeData | null = data
+    const normalizedDischargeData: DischargeData | null = data
     ? {
         ...data,
         encounter: {
@@ -262,30 +254,6 @@ export default function EncounterSummaryPage() {
         },
       }
     : null;
-
-  const handleSendPdfToEUbat = async () => {
-    if (!normalizedDischargeData) return;
-    setIsSendingPdf(true);
-    setPdfUploadStatus(null);
-    try {
-      const pdfBlob = generateDischargePdf(normalizedDischargeData);
-      const result = await sendDischargePdfToEUbat(
-        pdfBlob,
-        normalizedDischargeData.patient_profile.mrn
-      );
-      setPdfUploadStatus({
-        type: 'success',
-        text: `PDF berjaya dihantar ke E-Ubat (HTTP ${result.status}).`,
-      });
-    } catch (err) {
-      setPdfUploadStatus({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Gagal menghantar PDF ke E-Ubat',
-      });
-    } finally {
-      setIsSendingPdf(false);
-    }
-  };
 
   return (
     <div style={{ maxWidth: 1180, margin: '2rem auto', padding: '0 1rem', fontFamily: 'Arial, Helvetica, sans-serif' }}>
@@ -342,22 +310,7 @@ export default function EncounterSummaryPage() {
                 fontWeight: 700,
               }}
             >
-              Cetak / Simpan PDF
-            </button>
-            <button
-              onClick={handleSendPdfToEUbat}
-              disabled={isSendingPdf}
-              style={{
-                padding: '0.55rem 1.15rem',
-                border: '1px solid #0d9488',
-                background: isSendingPdf ? '#94a3b8' : '#0d9488',
-                color: '#ffffff',
-                borderRadius: 6,
-                cursor: isSendingPdf ? 'not-allowed' : 'pointer',
-                fontWeight: 700,
-              }}
-            >
-              {isSendingPdf ? 'Menghantar PDF ke E-Ubat...' : 'Hantar PDF ke E-Ubat'}
+                            Cetak / Simpan PDF
             </button>
             <button
               onClick={() =>
@@ -375,31 +328,11 @@ export default function EncounterSummaryPage() {
                 fontWeight: 600,
               }}
             >
-              Hantar ke Rakan Kongsi →
+              Hantar ke E-Ubat →
             </button>
           </div>
         )}
-      </div>
-
-      {/* Sepanduk status muatan naik E-Ubat */}
-      {pdfUploadStatus && (
-        <div
-          className="no-print"
-          style={{
-            marginBottom: '1.25rem',
-            padding: '0.85rem 1rem',
-            borderRadius: 8,
-            border: `1px solid ${pdfUploadStatus.type === 'success' ? '#10b981' : '#ef4444'}`,
-            background: pdfUploadStatus.type === 'success' ? '#ecfdf5' : '#fef2f2',
-            color: pdfUploadStatus.type === 'success' ? '#065f46' : '#991b1b',
-            fontSize: '0.9rem',
-            fontWeight: 600,
-          }}
-        >
-          {pdfUploadStatus.type === 'success' ? '✅ ' : '❌ '}
-          {pdfUploadStatus.text}
-        </div>
-      )}
+            </div>
 
       {/* Grid Berpecah: Kiri = Pemilih Sejarah Pesakit, Kanan = Templat PDF Boleh Cetak */}
       <div
@@ -458,8 +391,7 @@ export default function EncounterSummaryPage() {
                 return (
                   <div
                     key={item.id}
-                    onClick={() => {
-                      setPdfUploadStatus(null);
+                                        onClick={() => {
                       setData(item);
                     }}
                     style={{

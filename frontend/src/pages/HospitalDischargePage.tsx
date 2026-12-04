@@ -451,11 +451,11 @@ export default function HospitalDischargePage() {
         qr_activation_token: data.qr_activation_token,
       };
 
-      localStorage.setItem('latest_discharge', JSON.stringify(savedPayload));
-      setSuccessMsg('Rekod discaj berjaya disimpan!');
+            localStorage.setItem('latest_discharge', JSON.stringify(savedPayload));
+      setSuccessMsg('Rekod discaj berjaya disimpan! Menghantar PDF ke sistem E-Ubat...');
 
       setTimeout(() => {
-        navigate('/summary', { state: { dischargeData: savedPayload } });
+        navigate('/partner', { state: { dischargeData: savedPayload } });
       }, 800);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal menghantar discaj');

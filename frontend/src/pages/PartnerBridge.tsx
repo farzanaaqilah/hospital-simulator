@@ -1,101 +1,182 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { generateDischargePdf, type DischargePdfData } from '../utils/dischargePdf';
+import { sendDischargePdfToEUbat } from '../api/eUbatClient';
 
-const SAMPLE_PAYLOAD = {
-  qr_activation_token: 'MG-MRN-2026-0001-DEMO',
-  patient_profile: {
-    mrn: 'MRN-2026-0001',
-    full_name: 'Aminah binti Abdullah',
-    synthetic_ic: '620514-10-5122',
-    preferred_language: 'ms',
-    caregiver_name: 'Farah binti Ahmad',
-    caregiver_phone: '+60123456789',
-  },
-  encounter: {
-    department: 'Jabatan Kardiologi',
-    doctor_name: 'Dr. Nurul Huda',
-    diagnosis: 'Hipertensi & Diabetes Jenis 2',
-    discharge_timestamp: new Date().toISOString(),
-  },
-  medications: [
-    {
-      reg_no: 'MAL19984012AZ',
-      mdc_code: 'C08CA01000T1001XX',
-      product_name: 'AMLODIPINE 5MG TABLET',
-      generic_name: 'Amlodipine Besilate',
-      dose_per_intake: '1 biji',
-      frequency_per_day: 1,
-      meal_instruction: 'Selepas sarapan',
-      schedule_times: ['08:00'],
-      duration_days: 30,
-      total_pills_dispensed: 30,
-    },
-  ],
-  appointments: {
-    farmasi_refill_date: '2026-12-31',
-    doctor_tca_date: '2027-01-15',
-    fasting_required: true,
-    doctor_remarks: 'Ambil ujian darah 3 hari sebelum TCA; pantau pening kepala.',
-  },
-};
-
+/**
+ * Halaman Penghantaran Automatik E-Ubat.
+ *
+ * Sebaik sahaja rekod discaj disimpan (navigasi dari borang dengan state
+ * `dischargeData`), halaman ini akan:
+ * 1. Menjana PDF Ringkasan Discaj 1 halaman secara automatik
+ * 2. Menghantarkannya ke sistem E-Ubat sebenar (AWS EC2) melalui
+ *    proxy Vercel (/api/his/discharge-pdf)
+ * 3. Memaparkan status penghantaran, kemudian teruskan ke Ringkasan
+ */
 export default function PartnerBridge() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Cuba dapatkan data daripada lokasi state, kemudian local storage
-  const stateData = location.state?.dischargeData;
+  const stateObj = location.state as { dischargeData?: DischargePdfData } | DischargePdfData | null;
+  const fromRouter =
+    stateObj && 'dischargeData' in stateObj && stateObj.dischargeData
+      ? stateObj.dischargeData
+      : (stateObj as DischargePdfData | null);
+
   const saved = localStorage.getItem('latest_discharge');
-  const initialPayload = stateData || (saved ? JSON.parse(saved) : SAMPLE_PAYLOAD);
+  let parsedSaved: DischargePdfData | null;
+  try {
+    parsedSaved = saved ? (JSON.parse(saved) as DischargePdfData) : null;
+  } catch {
+    parsedSaved = null;
+  }
 
-  // URL titik akhir rakan kongsi
-  const [partnerUrl, setPartnerUrl] = useState<string>('http://localhost:5000/api/webhook/discharge');
+  const dischargeData = fromRouter ?? parsedSaved;
 
-  // Teks muatan JSON yang boleh disunting
-  const [payloadText, setPayloadText] = useState<string>(
-    initialPayload ? JSON.stringify(initialPayload, null, 2) : ''
+  const [status, setStatus] = useState<'sedang-hantar' | 'berjaya' | 'gagal' | 'tiada-data'>(
+    dischargeData ? 'sedang-hantar' : 'tiada-data'
   );
-  const [isSending, setIsSending] = useState(false);
-  const [responseLog, setResponseLog] = useState<{ ok: boolean; text: string } | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string>(
+    'Menjana PDF dan menghantar ke sistem E-Ubat...'
+  );
+  const hasSent = useRef(false);
 
-  // Hantar muatan JSON ke titik akhir rakan kongsi
-  const handleSend = async () => {
-    setIsSending(true);
-    setResponseLog(null);
+  // Penghantaran automatik — hanya sekali setiap muatan
+  useEffect(() => {
+    if (hasSent.current || !dischargeData) return;
+    hasSent.current = true;
 
-    try {
-      const parsed = JSON.parse(payloadText);
-      const res = await fetch(partnerUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(parsed),
-      });
+    let cancelled = false;
 
-      const text = await res.text();
-      setResponseLog({
-        ok: res.ok,
-        text: `HTTP ${res.status} ${res.statusText}\n${text}`,
-      });
-    } catch (err) {
-      setResponseLog({
-        ok: false,
-        text: err instanceof Error ? err.message : 'Gagal menghantar ke sistem rakan kongsi',
-      });
-    } finally {
-      setIsSending(false);
-    }
+    (async () => {
+      try {
+        const pdfBlob = generateDischargePdf(dischargeData);
+        const result = await sendDischargePdfToEUbat(
+          pdfBlob,
+          dischargeData.patient_profile.mrn
+        );
+        if (cancelled) return;
+        setStatus('berjaya');
+        setStatusMsg(
+          `PDF discaj untuk ${dischargeData.patient_profile.mrn} berjaya dihantar ke sistem E-Ubat (HTTP ${result.status}).`
+        );
+
+        // Teruskan ke halaman Ringkasan selepas 2.5 saat
+        setTimeout(() => {
+          if (!cancelled) navigate('/summary', { replace: true });
+        }, 2500);
+      } catch (err) {
+        if (cancelled) return;
+        setStatus('gagal');
+        setStatusMsg(
+          err instanceof Error ? err.message : 'Gagal menghantar PDF ke sistem E-Ubat.'
+        );
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dischargeData]);
+
+  const statusStyles: Record<string, { bg: string; border: string; color: string; icon: string }> = {
+    'sedang-hantar': { bg: '#eff6ff', border: '#2563eb', color: '#1e3a8a', icon: '⏳' },
+    berjaya: { bg: '#ecfdf5', border: '#10b981', color: '#065f46', icon: '✅' },
+    gagal: { bg: '#fef2f2', border: '#ef4444', color: '#991b1b', icon: '❌' },
+    'tiada-data': { bg: '#f8fafc', border: '#64748b', color: '#475569', icon: 'ℹ️' },
   };
+  const s = statusStyles[status];
 
   return (
     <div style={{ maxWidth: 880, margin: '2rem auto', padding: '0 1rem 3rem', fontFamily: 'system-ui, sans-serif' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
+      <div style={{ background: '#0d9488', color: '#fff', padding: '1.25rem 1.5rem', borderRadius: 10, marginBottom: '1.5rem' }}>
+        <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Penghantaran Automatik ke E-Ubat</h1>
+        <p style={{ margin: '0.25rem 0 0', opacity: 0.9, fontSize: '0.9rem' }}>
+          Ringkasan Discaj PDF dijana dan dihantar terus kepada sistem E-Ubat sebenar.
+        </p>
+      </div>
+
+      <div
+        style={{
+          background: s.bg,
+          border: `1px solid ${s.border}`,
+          borderRadius: 8,
+          padding: '1.5rem',
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ fontSize: '2.2rem', marginBottom: '0.5rem' }}>{s.icon}</div>
+        <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.15rem', color: s.color }}>
+          {status === 'sedang-hantar' && 'Menghantar PDF ke Sistem E-Ubat...'}
+          {status === 'berjaya' && 'Berjaya Dihantar!'}
+          {status === 'gagal' && 'Penghantaran Gagal'}
+          {status === 'tiada-data' && 'Tiada Rekod Discaj'}
+        </h2>
+        <p style={{ margin: 0, fontSize: '0.92rem', color: s.color, lineHeight: 1.6 }}>
+          {statusMsg}
+        </p>
+
+        {status === 'sedang-hantar' && (
+          <div
+            style={{
+              marginTop: '1rem',
+              height: 6,
+              maxWidth: 320,
+              margin: '1rem auto 0',
+              background: '#bfdbfe',
+              borderRadius: 3,
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                height: '100%',
+                width: '40%',
+                background: '#2563eb',
+                borderRadius: 3,
+                animation: 'eubat-slide 1.2s ease-in-out infinite',
+              }}
+            />
+          </div>
+        )}
+        <style>{`
+          @keyframes eubat-slide {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(350%); }
+          }
+        `}</style>
+
+        {dischargeData && (
+          <div
+            style={{
+              marginTop: '1.25rem',
+              padding: '0.85rem 1rem',
+              background: '#ffffff',
+              border: '1px solid #cbd5e1',
+              borderRadius: 6,
+              fontSize: '0.85rem',
+              color: '#334155',
+              textAlign: 'left',
+              display: 'inline-block',
+            }}
+          >
+            <div><strong>Pesakit:</strong> {dischargeData.patient_profile.full_name}</div>
+            <div><strong>MRN:</strong> {dischargeData.patient_profile.mrn}</div>
+            <div><strong>Diagnosis:</strong> {dischargeData.encounter.diagnosis}</div>
+            <div><strong>Ubatan:</strong> {dischargeData.medications.length} item</div>
+          </div>
+        )}
+      </div>
+
+      <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.5rem', justifyContent: 'center' }}>
         <button
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/', { replace: true })}
           style={{
-            padding: '0.5rem 1rem',
-            border: '1px solid #0d9488',
-            background: '#f0fdfa',
-            color: '#0d9488',
+            padding: '0.6rem 1.2rem',
+            border: '1px solid #2563eb',
+            background: '#eff6ff',
+            color: '#2563eb',
             borderRadius: 6,
             cursor: 'pointer',
             fontWeight: 600,
@@ -103,90 +184,21 @@ export default function PartnerBridge() {
         >
           ← Kembali ke Borang Discaj
         </button>
-        <button
-          onClick={() => navigate('/summary')}
-          style={{
-            padding: '0.5rem 1rem',
-            border: '1px solid #0d9488',
-            background: '#f0fdfa',
-            color: '#0d9488',
-            borderRadius: 6,
-            cursor: 'pointer',
-            fontWeight: 600,
-          }}
-        >
-          Lihat Ringkasan Boleh Cetak
-        </button>
-      </div>
-
-      <div style={{ background: '#0d9488', color: '#fff', padding: '1.25rem 1.5rem', borderRadius: 10, marginBottom: '1.5rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Jambatan Sistem Rakan Kongsi</h1>
-        <p style={{ margin: '0.25rem 0 0', opacity: 0.9, fontSize: '0.9rem' }}>
-          Hantar muatan JSON discaj 4 blok ke API atau webhook rakan kongsi anda.
-        </p>
-      </div>
-
-      <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderTop: '4px solid #0d9488', borderRadius: 8, padding: '1.25rem', marginBottom: '1.25rem' }}>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontWeight: 600, fontSize: '0.9rem', marginBottom: '1rem' }}>
-          URL Titik Akhir Rakan Kongsi:
-          <input
-            type="url"
-            value={partnerUrl}
-            onChange={(e) => setPartnerUrl(e.target.value)}
-            style={{ padding: '0.6rem', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: '0.92rem' }}
-          />
-        </label>
-
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontWeight: 600, fontSize: '0.9rem' }}>
-          Muatan JSON Discaj 4 Blok:
-          <textarea
-            rows={16}
-            value={payloadText}
-            onChange={(e) => setPayloadText(e.target.value)}
+        {(status === 'berjaya' || status === 'gagal') && (
+          <button
+            onClick={() => navigate('/summary', { replace: true })}
             style={{
-              padding: '0.75rem',
+              padding: '0.6rem 1.2rem',
+              border: 'none',
+              background: '#2563eb',
+              color: '#ffffff',
               borderRadius: 6,
-              border: '1px solid #cbd5e1',
-              fontFamily: 'monospace',
-              fontSize: '0.85rem',
-            }}
-          />
-        </label>
-
-        <button
-          onClick={handleSend}
-          disabled={isSending}
-          style={{
-            marginTop: '1rem',
-            width: '100%',
-            padding: '0.9rem',
-            background: '#0d9488',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 8,
-            fontSize: '1rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          {isSending ? 'Menghantar ke Rakan Kongsi...' : 'Hantar Muatan 4 Blok ke Rakan Kongsi'}
-        </button>
-
-        {responseLog && (
-          <pre
-            style={{
-              marginTop: '1rem',
-              padding: '1rem',
-              borderRadius: 8,
-              background: responseLog.ok ? '#ecfdf5' : '#fef2f2',
-              border: `1px solid ${responseLog.ok ? '#10b981' : '#ef4444'}`,
-              color: responseLog.ok ? '#065f46' : '#991b1b',
-              whiteSpace: 'pre-wrap',
-              fontSize: '0.85rem',
+              cursor: 'pointer',
+              fontWeight: 700,
             }}
           >
-            {responseLog.text}
-          </pre>
+            Teruskan ke Ringkasan →
+          </button>
         )}
       </div>
     </div>
